@@ -17,6 +17,7 @@ import {
   SquareSplitHorizontal,
   Layers,
   ArrowLeftRight,
+  Plus,
 } from 'lucide-react';
 import { ResourceItem } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -36,6 +37,7 @@ export interface PdfModalViewerProps {
   onToggleMinimize?: (minimized: boolean) => void;
   availableResources?: ResourceItem[];
   onOpenResource?: (item: ResourceItem) => void;
+  onAddTab?: (item: ResourceItem) => void;
 }
 
 const getFileType = (url: string, title?: string): 'image' | 'doc' | 'pdf' => {
@@ -270,7 +272,8 @@ export const PdfModalViewer: React.FC<PdfModalViewerProps> = ({
   isMinimized = false,
   onToggleMinimize,
   availableResources = [],
-  onOpenResource
+  onOpenResource,
+  onAddTab
 }) => {
   const currentItems = useMemo(() => {
     if (items && items.length > 0) return items;
@@ -300,6 +303,39 @@ export const PdfModalViewer: React.FC<PdfModalViewerProps> = ({
   const [iframeKeyMap, setIframeKeyMap] = useState<Record<string, number>>({});
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
   const [downloadProgressText, setDownloadProgressText] = useState<string>('');
+
+  // Pane refs & Ctrl+Wheel Zoom state
+  const leftPaneRef = useRef<HTMLDivElement | null>(null);
+  const rightPaneRef = useRef<HTMLDivElement | null>(null);
+  const [isCtrlDown, setIsCtrlDown] = useState<boolean>(false);
+  const [hoveredPane, setHoveredPane] = useState<'left' | 'right'>('left');
+  const [zoomIndicator, setZoomIndicator] = useState<{ docId: string; zoom: number; visible: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!zoomIndicator?.visible) return;
+    const timer = setTimeout(() => {
+      setZoomIndicator(prev => (prev ? { ...prev, visible: false } : null));
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [zoomIndicator]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Control' || e.ctrlKey) setIsCtrlDown(true);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Control' || !e.ctrlKey) setIsCtrlDown(false);
+    };
+    const onBlur = () => setIsCtrlDown(false);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
 
   useEffect(() => {
     if (isSplitView) {
@@ -335,6 +371,42 @@ export const PdfModalViewer: React.FC<PdfModalViewerProps> = ({
       }
     }));
   };
+
+  // Native non-passive wheel listener for smooth Ctrl + Scroll zooming
+  useEffect(() => {
+    const handlePaneWheel = (e: WheelEvent, targetItem: ResourceItem | null) => {
+      if (!targetItem || !e.ctrlKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const delta = e.deltaY < 0 ? 10 : -10;
+      const currentZoom = getSettingsFor(targetItem.id).zoom;
+      const nextZoom = Math.min(300, Math.max(50, currentZoom + delta));
+      updateSettingFor(targetItem.id, { zoom: nextZoom });
+      setZoomIndicator({ docId: targetItem.id, zoom: nextZoom, visible: true });
+    };
+
+    const leftEl = leftPaneRef.current;
+    const rightEl = rightPaneRef.current;
+    const container = document.getElementById('pdf-viewer-container');
+
+    const onLeftWheel = (e: WheelEvent) => handlePaneWheel(e, activeItem);
+    const onRightWheel = (e: WheelEvent) => handlePaneWheel(e, secondItem || activeItem);
+    const onContainerWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      const targetDoc = isSplitView && hoveredPane === 'right' && secondItem ? secondItem : activeItem;
+      handlePaneWheel(e, targetDoc);
+    };
+
+    if (leftEl) leftEl.addEventListener('wheel', onLeftWheel, { passive: false });
+    if (rightEl) rightEl.addEventListener('wheel', onRightWheel, { passive: false });
+    if (container) container.addEventListener('wheel', onContainerWheel, { passive: false });
+
+    return () => {
+      if (leftEl) leftEl.removeEventListener('wheel', onLeftWheel);
+      if (rightEl) rightEl.removeEventListener('wheel', onRightWheel);
+      if (container) container.removeEventListener('wheel', onContainerWheel);
+    };
+  }, [activeItem, secondItem, isSplitView, hoveredPane, tabSettings]);
 
   const hasItems = currentItems.length > 0;
   useEffect(() => {
@@ -380,6 +452,22 @@ export const PdfModalViewer: React.FC<PdfModalViewerProps> = ({
       setIsFullscreen(false);
     }
     onClose?.();
+  };
+
+  const handlePlusClick = async () => {
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch (err) {
+        console.error(err);
+      }
+      setIsFullscreen(false);
+    }
+    if (activeItem && onAddTab) {
+      onAddTab(activeItem);
+    } else {
+      handleMinimize();
+    }
   };
 
   useEffect(() => {
@@ -534,12 +622,34 @@ export const PdfModalViewer: React.FC<PdfModalViewerProps> = ({
     return (
       <div
         key={docItem.id}
+        ref={paneType === 'left' ? leftPaneRef : rightPaneRef}
         onClick={() => setFocusedPane(paneType)}
+        onMouseEnter={() => setHoveredPane(paneType)}
+        onMouseMove={(e) => {
+          if (e.ctrlKey && !isCtrlDown) setIsCtrlDown(true);
+          else if (!e.ctrlKey && isCtrlDown) setIsCtrlDown(false);
+        }}
         className={cn(
           'relative flex h-full flex-1 flex-col overflow-hidden bg-[#070A14] transition-opacity duration-150',
           isSplitView && (isThisFocused ? 'ring-2 ring-inset ring-primary' : 'opacity-90')
         )}
       >
+        {isCtrlDown && (
+          <div
+            className="absolute inset-0 z-30 cursor-zoom-in bg-transparent"
+            onMouseMove={(e) => {
+              if (!e.ctrlKey) setIsCtrlDown(false);
+            }}
+          />
+        )}
+
+        {zoomIndicator?.visible && zoomIndicator.docId === docItem.id && (
+          <div className="pointer-events-none absolute bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-black/85 px-3.5 py-1.5 font-mono text-xs font-bold text-white backdrop-blur-md">
+            <span className="h-2 w-2 rounded-full bg-primary" />
+            <span className="text-primary">{zoomIndicator.zoom}%</span>
+            <span className="font-sans text-[10px] font-medium text-slate-400">Ctrl + Scroll</span>
+          </div>
+        )}
         {isSplitView && (
           <div className="z-20 flex items-center justify-between border-b border-white/10 bg-[#0F162A]/90 px-3 py-1.5 text-xs backdrop-blur-md">
             <div className="flex items-center gap-2 truncate">
@@ -713,6 +823,16 @@ export const PdfModalViewer: React.FC<PdfModalViewerProps> = ({
                 </div>
               );
             })}
+
+            <button
+              type="button"
+              onClick={handlePlusClick}
+              className="glass-pill ml-1 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-dashed px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:border-primary/50 hover:bg-primary/10"
+              title="Add another note to compare (e.g. Question and Solve side-by-side)"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Note</span>
+            </button>
           </div>
 
           <div className="hidden shrink-0 items-center pb-1.5 pr-1 sm:flex">
@@ -788,9 +908,19 @@ export const PdfModalViewer: React.FC<PdfModalViewerProps> = ({
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
-              <span className="min-w-10 px-1.5 text-center font-mono text-[11px] font-semibold tabular-nums text-foreground">
+              <button
+                type="button"
+                onClick={() => {
+                  if (focusedItem) {
+                    updateSettingFor(focusedItem.id, { zoom: 100 });
+                    setZoomIndicator({ docId: focusedItem.id, zoom: 100, visible: true });
+                  }
+                }}
+                className="min-w-10 cursor-pointer px-1.5 text-center font-mono text-[11px] font-semibold tabular-nums text-foreground transition-colors hover:text-primary"
+                title="Click to reset zoom to 100% (or use Ctrl + Scroll)"
+              >
                 {focusedSettings.zoom}%
-              </span>
+              </button>
               <button
                 onClick={() => {
                   if (focusedItem) {

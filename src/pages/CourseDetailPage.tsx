@@ -170,6 +170,20 @@ export const CourseDetailPage: React.FC = () => {
     setIsViewerMinimized(false);
   };
 
+  const handleAddTabRequest = (currentActiveItem: ResourceItem) => {
+    setIsViewerMinimized(true);
+    setTimeout(() => {
+      const cardEl = document.getElementById(`resource-item-${currentActiveItem.id}`);
+      if (cardEl) {
+        cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        cardEl.classList.add('ring-2', 'ring-primary', 'scale-[1.02]');
+        setTimeout(() => {
+          cardEl.classList.remove('ring-2', 'ring-primary', 'scale-[1.02]');
+        }, 2500);
+      }
+    }, 150);
+  };
+
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null);
@@ -659,6 +673,7 @@ export const CourseDetailPage: React.FC = () => {
                 return (
                   <div
                     key={item.id}
+                    id={`resource-item-${item.id}`}
                     onClick={() => handleOpenPreview(item)}
                     className="glass-card glass-card-hover group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-4 text-left"
                   >
@@ -784,6 +799,7 @@ export const CourseDetailPage: React.FC = () => {
         onToggleMinimize={(min) => setIsViewerMinimized(min)}
         availableResources={courseResources}
         onOpenResource={handleOpenPreview}
+        onAddTab={handleAddTabRequest}
       />
 
       <BulkDownloadModal
