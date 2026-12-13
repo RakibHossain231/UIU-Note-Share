@@ -2,6 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { BookmarkCheck, BookmarkMinus } from 'lucide-react';
+import { useSidebar } from './SidebarContext';
+import { cn } from '@/lib/utils';
 
 interface ToastOptions {
   message: string;
@@ -27,6 +29,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const timer = useRef<number | undefined>(undefined);
   const counter = useRef(0);
   const navigate = useNavigate();
+  const { isCollapsed } = useSidebar();
 
   const dismiss = useCallback(() => setToast(null), []);
 
@@ -42,30 +45,39 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[70] flex justify-center px-4 lg:bottom-6 lg:pl-64">
+      <div
+        className={cn(
+          'pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex justify-center px-4 transition-[padding] duration-300 lg:bottom-6',
+          isCollapsed ? 'lg:pl-[92px]' : 'lg:pl-[276px]'
+        )}
+      >
         <AnimatePresence mode="wait">
           {toast && (
             <motion.div
               key={toast.id}
               role="status"
               aria-live="polite"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.18 }}
-              className="pointer-events-auto flex max-w-md items-center gap-3 border-2 border-foreground bg-foreground py-2.5 pl-2.5 pr-4 text-background shadow-[4px_4px_0_hsl(var(--primary))] dark:border-border dark:bg-card dark:text-card-foreground"
+              initial={{ opacity: 0, y: 14, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.96 }}
+              transition={{ duration: 0.2 }}
+              className="glass-panel-strong pointer-events-auto flex max-w-md items-center gap-3 rounded-xl py-2 pl-2.5 pr-4"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-primary text-primary-foreground">
-                {toast.variant === 'removed' ? <BookmarkMinus className="h-4 w-4" /> : <BookmarkCheck className="h-4 w-4" />}
+              <span className="radial-orb-accent flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white">
+                {toast.variant === 'removed' ? (
+                  <BookmarkMinus className="h-4 w-4" />
+                ) : (
+                  <BookmarkCheck className="h-4 w-4" />
+                )}
               </span>
-              <span className="text-sm font-semibold">{toast.message}</span>
+              <span className="text-sm font-semibold text-foreground">{toast.message}</span>
               {toast.actionLabel && toast.actionTo && (
                 <button
                   onClick={() => {
                     dismiss();
                     navigate(toast.actionTo as string);
                   }}
-                  className="ml-1 font-mono text-xs font-bold uppercase text-primary underline underline-offset-4"
+                  className="ml-1 rounded-md bg-primary/14 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
                 >
                   {toast.actionLabel}
                 </button>

@@ -1,429 +1,480 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { 
-  BookOpen, 
-  Search, 
-  Bookmark, 
-  Eye, 
-  Download, 
-  Sparkles, 
-  UploadCloud, 
-  FileText, 
-  Layers, 
-  Users, 
-  ShieldCheck, 
-  MessageSquarePlus, 
-  AlertCircle, 
-  ChevronDown, 
-  ArrowRight,
-  CheckCircle2
+import React, { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  BookOpen,
+  Search,
+  Bookmark,
+  Eye,
+  Download,
+  Sparkles,
+  UploadCloud,
+  FileText,
+  Layers,
+  Users,
+  ShieldCheck,
+  MessageSquarePlus,
+  AlertCircle,
+  ChevronDown,
+  GraduationCap,
+  PenLine,
+  HelpCircle,
+  Tag,
+  Moon,
+  Zap,
+  HeartHandshake,
+  AlertTriangle,
+  Keyboard,
 } from 'lucide-react';
 import { ContributeModal } from '../components/ContributeModal';
+import { StickyToolbar } from '../components/StickyToolbar';
+import { useNavigationTrail } from '../context/NavigationContext';
+import { KEYBOARD_SHORTCUTS, ShortcutCategory } from '../data/shortcuts';
+import { cn } from '@/lib/utils';
+
+type GuideTab = 'student' | 'contributor' | 'shortcuts' | 'faq';
 
 export const HowToUsePage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'student' | 'contributor' | 'faq'>('student');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (() => {
+    const t = searchParams.get('tab');
+    if (t === 'contributor' || t === 'shortcuts' || t === 'faq') return t;
+    return 'student';
+  })();
+
+  const [activeTab, setActiveTab] = useState<GuideTab>(initialTab);
   const [isContributeModalOpen, setIsContributeModalOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const { setNestedNodes } = useNavigationTrail();
+
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t === 'student' || t === 'contributor' || t === 'shortcuts' || t === 'faq') {
+      setActiveTab(t);
+    } else {
+      setActiveTab('student');
+    }
+  }, [searchParams]);
+
+  const selectTab = (tab: GuideTab) => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    if (tab === 'student') {
+      setSearchParams({});
+    } else {
+      setSearchParams({ tab });
+    }
+  };
+
+  useEffect(() => {
+    const labels: Record<GuideTab, string> = {
+      student: 'For Students',
+      contributor: 'For Contributors',
+      shortcuts: 'Keyboard Shortcuts',
+      faq: 'FAQs',
+    };
+    setNestedNodes([{ label: labels[activeTab] }]);
+  }, [activeTab, setNestedNodes]);
 
   const toggleFaq = (index: number) => {
     setOpenFaq(openFaq === index ? null : index);
   };
 
+  const studentSteps = [
+    {
+      num: '01',
+      icon: Search,
+      title: 'Search & Filter Courses',
+      body: 'Type your course code (e.g. CSE 2118, MATH 1101) or course title into the search bar, or pick your department and trimester to filter immediately.',
+      tipIcon: Search,
+      tip: 'Supports course codes, full titles, and abbreviations like AOOP or SPL.',
+    },
+    {
+      num: '02',
+      icon: Bookmark,
+      title: 'Save Current Courses',
+      body: 'Taking 3 or 4 courses this trimester? Tap the Bookmark button on any course card to collect your active subjects on the Saved page.',
+      tipIcon: Bookmark,
+      tip: 'Unsaving a course asks for confirmation so you never remove one by mistake.',
+    },
+    {
+      num: '03',
+      icon: Layers,
+      title: 'Browse Organized Categories',
+      body: 'Inside any course, open Handwritten Notes, Mid Solves, Final Solves, CT Questions, Lab Reports, or Assignments sorted by trimester code.',
+      tipIcon: Tag,
+      tip: 'Look for the Solve badge on exam cards to find complete answer scripts quickly.',
+    },
+    {
+      num: '04',
+      icon: Eye,
+      title: 'Read In-App (No Redirects)',
+      body: 'Click any resource to read PDFs, documents, or images inside the built-in multi-tab reader with zoom, rotation, split view, and fullscreen.',
+      tipIcon: Moon,
+      tip: 'Collapse the sidebar (Ctrl+B) while reading for an ultra-wide study viewport.',
+    },
+    {
+      num: '05',
+      icon: Download,
+      title: 'Fast 1-Click Download',
+      body: 'Download individual files with contributor attribution, or use Download all in ZIP to package an entire category in one bundle.',
+      tipIcon: Zap,
+      tip: 'Zero ads, zero countdown timers, and zero popups — direct downloads only.',
+    },
+    {
+      num: '06',
+      icon: MessageSquarePlus,
+      title: 'Request Missing Notes',
+      body: 'Cannot find a midterm solve or class test? Click Request Notes inside the course so seniors and contributors can fulfill it.',
+      tipIcon: HeartHandshake,
+      tip: 'Community contributors actively review and upload requested materials.',
+    },
+  ];
+
+  const contributorSteps = [
+    {
+      num: '01',
+      icon: FileText,
+      title: 'Scan & Prepare Notes',
+      body: 'Take clear, upright photos of your handwritten notes or exam papers using Adobe Scan or CamScanner, and export as one clean PDF.',
+      tipIcon: Sparkles,
+      tip: 'Keep pages upright and ordered (Page 1, 2, 3...) for smooth reading.',
+    },
+    {
+      num: '02',
+      icon: UploadCloud,
+      title: 'Submit Form & Drive Link',
+      body: 'Click Contribute Notes, pick your course and trimester (e.g. 241, 242), and paste your Google Drive link or upload the PDF directly.',
+      tipIcon: AlertTriangle,
+      tip: 'Set Google Drive access to "Anyone with the link can view" before submitting.',
+    },
+    {
+      num: '03',
+      icon: ShieldCheck,
+      title: 'Verification & Recognition',
+      body: 'Admins quickly review your submission. Once approved, it goes live immediately and your profile appears on the Wall of Contributors.',
+      tipIcon: Tag,
+      tip: 'Your name is watermarked cleanly in the footer of every downloaded PDF.',
+    },
+  ];
+
   const faqs = [
     {
       q: 'Do I need an account or login to read or share notes?',
-      a: 'No! UIU Note Share is 100% free and open. No account registration or login is required to browse, read, download, or contribute notes.'
+      a: 'No. UIU Note Share is 100% free and open. No account registration or login is required to browse, read, download, or contribute notes.'
     },
     {
       q: 'How does the "Save Course" feature work?',
-      a: 'Clicking the Bookmark icon on any course card saves it to your personal list and shows a confirmation message. Your saved courses are collected on the "Saved" page in the Navbar, where the counter shows how many you have, so you can jump right into your current trimester subjects without searching.'
+      a: 'Clicking the Bookmark icon on any course card saves it locally to your personal list. Unsaving always asks for confirmation so you do not remove an active course accidentally.'
     },
     {
       q: 'Will my raw Google Drive link be exposed to other students?',
-      a: 'No. Your Google Drive URL is protected. Students view notes inside our secure in-app reader and download files with automated watermarks without seeing raw Drive URLs.'
+      a: 'No. Your Google Drive URL stays protected. Students view notes inside the built-in reader and download watermarked files without raw Drive links being shown.'
     },
     {
       q: 'Which departments can I share notes for?',
-      a: 'All UIU departments are supported! You can share handnotes, mid/final solves, and CT questions for CSE, Data Science, EEE, BBA, Civil, and general education courses.'
+      a: 'All UIU departments are supported — CSE, Data Science, EEE, BBA, Civil, Pharmacy, BGE, and general education courses.'
     },
     {
       q: 'How long does it take for a submitted note to be approved?',
-      a: 'The admin team usually reviews and approves submissions within a few hours. Once approved, the note appears live in the course and on the Wall of Contributors immediately.'
+      a: 'The admin team usually reviews and approves submissions within a few hours. Once approved, the note appears live in the course and on the Wall of Contributors.'
     },
     {
       q: 'Will my name be stamped on the downloaded PDFs?',
-      a: 'Yes! When anyone downloads your shared note, each page automatically displays a neat footer watermark: "UIU Note Share • Contributed by [Your Name]".'
+      a: 'Yes. Each downloaded page automatically displays a clean footer watermark: "UIU Note Share · Contributed by [Your Name]".'
     }
   ];
 
   return (
-    <div className="space-y-12 pb-20">
-      
-      {/* Hero Header */}
-      <section className="text-center max-w-3xl mx-auto space-y-4 pt-4">
-        <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/60 text-[#FF6600] dark:text-orange-400 text-xs font-bold">
-          <BookOpen className="w-4 h-4" />
-          <span>User Manual & Guide</span>
-        </div>
-
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-          How to Use <span className="text-[#FF6600]">UIU Note Share</span>
-        </h1>
-
-        <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 leading-relaxed">
-          The complete, beginner-friendly manual on how students can discover, bookmark, and read study notes, and how contributors can share materials to get credited.
-        </p>
-
-        {/* Segment Switcher */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
-          <button
-            onClick={() => setActiveTab('student')}
-            className={`flex items-center space-x-2 px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition-all shadow-sm cursor-pointer ${
-              activeTab === 'student'
-                ? 'bg-[#FF6600] text-white shadow-orange-500/30 scale-105'
-                : 'bg-white dark:bg-[#1A1A1A] text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-800'
-            }`}
-          >
-            <span>🎓 For Students</span>
-            <span className="text-[11px] opacity-80">(Browse & Read Guide)</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('contributor')}
-            className={`flex items-center space-x-2 px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition-all shadow-sm cursor-pointer ${
-              activeTab === 'contributor'
-                ? 'bg-[#FF6600] text-white shadow-orange-500/30 scale-105'
-                : 'bg-white dark:bg-[#1A1A1A] text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-800'
-            }`}
-          >
-            <span>✍️ For Contributors</span>
-            <span className="text-[11px] opacity-80">(Share Notes Guide)</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('faq')}
-            className={`flex items-center space-x-2 px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition-all shadow-sm cursor-pointer ${
-              activeTab === 'faq'
-                ? 'bg-[#FF6600] text-white shadow-orange-500/30 scale-105'
-                : 'bg-white dark:bg-[#1A1A1A] text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-800'
-            }`}
-          >
-            <span>❓ FAQs</span>
-            <span className="text-[11px] opacity-80">(Common Questions)</span>
-          </button>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* TAB 1: FOR STUDENTS */}
-      {/* ========================================================================= */}
-      {activeTab === 'student' && (
-        <section className="space-y-8 animate-in fade-in duration-300">
-          <div className="text-center max-w-xl mx-auto space-y-1">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
-              Student User Manual: Find, Pin & Study
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-              Everything you need to master your courses in 6 simple steps:
+    <div className="space-y-6 pb-16">
+      {/* Sticky Compact Horizontal Header + Tab Switcher */}
+      <StickyToolbar className="flex flex-col justify-between gap-3 px-4 py-3.5 lg:flex-row lg:items-center lg:px-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+            <BookOpen className="h-4 w-4" />
+          </div>
+          <div>
+            <h1 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+              How to Use <span className="text-primary">UIU Note Share</span>
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Quick guide for students, contributors, and common questions
             </p>
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            
-            {/* Step 1: Search & Filter */}
-            <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800/90 rounded-3xl p-6 shadow-sm hover:border-[#FF6600]/40 transition-all flex flex-col justify-between space-y-4">
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-orange-100 text-[#FF6600] dark:bg-orange-950/60 dark:text-orange-400 flex items-center justify-center font-black text-lg">
-                  1
+        <div className="glass-pill inline-flex flex-wrap items-center gap-1 self-start rounded-xl p-1 lg:self-auto">
+          <button
+            onClick={() => selectTab('student')}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+              activeTab === 'student'
+                ? 'btn-radial-secondary text-secondary-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <GraduationCap className="h-3.5 w-3.5" />
+            <span>Students</span>
+          </button>
+
+          <button
+            onClick={() => selectTab('contributor')}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+              activeTab === 'contributor'
+                ? 'btn-radial-secondary text-secondary-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <PenLine className="h-3.5 w-3.5" />
+            <span>Contributors</span>
+          </button>
+
+          <button
+            onClick={() => selectTab('shortcuts')}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+              activeTab === 'shortcuts'
+                ? 'btn-radial-secondary text-secondary-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+            <span>Shortcuts</span>
+          </button>
+
+          <button
+            onClick={() => selectTab('faq')}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+              activeTab === 'faq'
+                ? 'btn-radial-secondary text-secondary-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span>FAQs</span>
+          </button>
+        </div>
+      </StickyToolbar>
+
+      {/* TAB 1: FOR STUDENTS */}
+      {activeTab === 'student' && (
+        <section className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {studentSteps.map((step) => {
+              const Icon = step.icon;
+              const TipIcon = step.tipIcon;
+              return (
+                <div
+                  key={step.num}
+                  className="glass-card glass-card-hover flex flex-col justify-between rounded-2xl p-5"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/12 text-primary">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="glass-pill rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground">
+                        Step {step.num}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-base font-bold text-card-foreground">{step.title}</h3>
+                    <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                      {step.body}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-start gap-2 border-t border-border/40 pt-3 text-xs text-muted-foreground">
+                    <TipIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                    <span>{step.tip}</span>
+                  </div>
                 </div>
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                  <Search className="w-4 h-4 text-[#FF6600]" />
-                  <span>Search & Filter Courses</span>
-                </h3>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                  Type your course code (e.g. <strong>CSE 2118</strong>, <strong>MATH 1101</strong>) or course title into the top search bar, or select your department (CSE, DS, EEE, BBA, Civil) to filter courses instantly.
-                </p>
-              </div>
-              <div className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold bg-orange-50 dark:bg-orange-950/30 p-2.5 rounded-xl">
-                🔍 You can search by course code, full title, or abbreviation (e.g., AOOP, SPL).
-              </div>
-            </div>
-
-            {/* Step 2: Pin & Bookmark Courses */}
-            <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800/90 rounded-3xl p-6 shadow-sm hover:border-[#FF6600]/40 transition-all flex flex-col justify-between space-y-4">
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 flex items-center justify-center font-black text-lg">
-                  2
-                </div>
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                  <Bookmark className="w-4 h-4 text-amber-500" />
-                  <span>Save Current Courses</span>
-                </h3>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                  Taking 3 or 4 courses this trimester? Click the <strong>Bookmark</strong> icon on any course card. Saved courses are collected on the <strong>"Saved"</strong> page in the Navbar.
-                </p>
-              </div>
-              <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded-xl">
-                Never search again: Click "Saved" in the navbar to open your active subjects immediately.
-              </div>
-            </div>
-
-            {/* Step 3: Browse Categories */}
-            <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800/90 rounded-3xl p-6 shadow-sm hover:border-[#FF6600]/40 transition-all flex flex-col justify-between space-y-4">
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 flex items-center justify-center font-black text-lg">
-                  3
-                </div>
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                  <Layers className="w-4 h-4 text-blue-500" />
-                  <span>Browse Organized Categories</span>
-                </h3>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                  Inside any course, switch between tabs: <strong>Handnotes</strong>, <strong>Mid Solves</strong>, <strong>Final Solves</strong>, <strong>CT Solves</strong>, and <strong>Assignments</strong>. Trimester tags (e.g. Trim 231, 241) help identify recent solves.
-                </p>
-              </div>
-              <div className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-950/30 p-2.5 rounded-xl">
-                🏷️ Look for the "Includes Solution" badge on exam question cards for answer scripts.
-              </div>
-            </div>
-
-            {/* Step 4: In-App Clean Reader */}
-            <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800/90 rounded-3xl p-6 shadow-sm hover:border-[#FF6600]/40 transition-all flex flex-col justify-between space-y-4">
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center font-black text-lg">
-                  4
-                </div>
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                  <Eye className="w-4 h-4 text-emerald-500" />
-                  <span>Read In-App (No Redirects)</span>
-                </h3>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                  Click <strong>"Open in Reader"</strong> to view any PDF, document, or image directly inside the browser. Enjoy full-screen viewing, zoom in/out, and page rotation without annoying external redirects.
-                </p>
-              </div>
-              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/30 p-2.5 rounded-xl">
-                🌙 Eye Comfort: Turn on the built-in <strong>Dark Mode</strong> button inside the viewer for comfortable night-time study.
-              </div>
-            </div>
-
-            {/* Step 5: Fast Download with Watermark */}
-            <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800/90 rounded-3xl p-6 shadow-sm hover:border-[#FF6600]/40 transition-all flex flex-col justify-between space-y-4">
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 flex items-center justify-center font-black text-lg">
-                  5
-                </div>
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                  <Download className="w-4 h-4 text-purple-500" />
-                  <span>Fast 1-Click Download</span>
-                </h3>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                  Click <strong>Download</strong> to save the file with the contributor attribution watermark. Or click <strong>"Download Course as ZIP"</strong> to archive all notes and solves for the entire subject in a single bundle.
-                </p>
-              </div>
-              <div className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold bg-purple-50 dark:bg-purple-950/30 p-2.5 rounded-xl">
-                ⚡ Zero ads, zero countdown timers, and zero popups — pure, direct downloads.
-              </div>
-            </div>
-
-            {/* Step 6: Request Missing Notes */}
-            <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800/90 rounded-3xl p-6 shadow-sm hover:border-[#FF6600]/40 transition-all flex flex-col justify-between space-y-4">
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center font-black text-lg">
-                  6
-                </div>
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                  <MessageSquarePlus className="w-4 h-4 text-rose-500" />
-                  <span>Request Missing Notes</span>
-                </h3>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                  Cannot find a solution for a specific midterm or CT? Click the <strong>"Request Note"</strong> button inside the course. Senior students and contributors receive the request and upload the answers.
-                </p>
-              </div>
-              <div className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold bg-rose-50 dark:bg-rose-950/30 p-2.5 rounded-xl">
-                🤝 Peer Solidarity: Community contributors actively fulfill missing note requests.
-              </div>
-            </div>
-
+              );
+            })}
           </div>
 
-          {/* Student Actions Bar: All Courses & Wall of Contributors */}
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             <Link
               to="/"
-              className="inline-flex items-center space-x-2 px-6 py-3 rounded-2xl bg-[#FF6600] text-white font-bold text-sm hover:bg-orange-600 transition-all shadow-md shadow-orange-500/20 hover:scale-105 active:scale-95"
+              className="btn-radial-primary inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold"
             >
-              <Layers className="w-4 h-4" />
+              <Layers className="h-4 w-4" />
               <span>Explore All Courses</span>
             </Link>
 
             <Link
               to="/contributors"
-              className="inline-flex items-center space-x-2 px-6 py-3 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800 text-gray-800 dark:text-gray-200 font-bold text-sm hover:bg-gray-50 dark:hover:bg-zinc-800 transition-all hover:scale-105 active:scale-95 shadow-sm"
+              className="glass-pill inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40"
             >
-              <Users className="w-4 h-4 text-[#FF6600]" />
+              <Users className="h-4 w-4 text-muted-foreground" />
               <span>Wall of Contributors</span>
             </Link>
           </div>
         </section>
       )}
 
-      {/* ========================================================================= */}
       {/* TAB 2: FOR CONTRIBUTORS */}
-      {/* ========================================================================= */}
       {activeTab === 'contributor' && (
-        <section className="space-y-8 animate-in fade-in duration-300">
-          <div className="text-center max-w-xl mx-auto space-y-1">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
-              How to Share Your Notes & Get Credited
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-              Help hundreds of UIU students by sharing your clean lecture notes or past exam solves in 3 easy steps:
-            </p>
+        <section className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {contributorSteps.map((step) => {
+              const Icon = step.icon;
+              const TipIcon = step.tipIcon;
+              return (
+                <div
+                  key={step.num}
+                  className="glass-card glass-card-hover flex flex-col justify-between rounded-2xl p-5"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/12 text-primary">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="glass-pill rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground">
+                        Step {step.num}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-base font-bold text-card-foreground">{step.title}</h3>
+                    <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                      {step.body}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-start gap-2 border-t border-border/40 pt-3 text-xs text-muted-foreground">
+                    <TipIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
+                    <span>{step.tip}</span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          {/* 3 Steps */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
-            {/* Contrib Step 1 */}
-            <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm hover:border-[#FF6600]/40 transition-all space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-orange-100 text-[#FF6600] dark:bg-orange-950/60 dark:text-orange-400 flex items-center justify-center font-black text-lg">
-                1
-              </div>
-              <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                <FileText className="w-4 h-4 text-[#FF6600]" />
-                <span>Scan & Prepare Notes</span>
-              </h3>
-              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                Take clear, upright photos of your handwritten notes or exam papers using a phone scanning app (e.g. <strong>Adobe Scan</strong>, <strong>CamScanner</strong>), and save them as a single clean PDF file.
-              </p>
-              <div className="text-[11px] text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-zinc-800/60 p-3 rounded-2xl border border-gray-100 dark:border-zinc-800">
-                ✨ Keeping pages in proper sequence (Page 1, 2, 3...) makes it much easier for students to study.
-              </div>
+          <div className="glass-panel space-y-2.5 rounded-2xl p-5">
+            <div className="flex items-center gap-2 text-sm font-bold text-foreground">
+              <AlertCircle className="h-4 w-4 text-warning" />
+              <span>How to share your Google Drive link correctly</span>
             </div>
 
-            {/* Contrib Step 2 */}
-            <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm hover:border-[#FF6600]/40 transition-all space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 flex items-center justify-center font-black text-lg">
-                2
-              </div>
-              <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                <UploadCloud className="w-4 h-4 text-amber-500" />
-                <span>Submit Form & Drive Link</span>
-              </h3>
-              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                Click the <strong>"Submit Notes"</strong> button on the site. Choose your course, trimester code (e.g., 241, 242), and provide your Google Drive link or upload the PDF directly.
-              </p>
-              <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold bg-amber-50 dark:bg-amber-950/30 p-3 rounded-2xl border border-amber-200/50 dark:border-amber-900/30">
-                ⚠️ Make sure your Google Drive link permission is set to <strong>"Anyone with the link can view"</strong>!
-              </div>
-            </div>
-
-            {/* Contrib Step 3 */}
-            <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm hover:border-[#FF6600]/40 transition-all space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center font-black text-lg">
-                3
-              </div>
-              <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                <span>Verification & Recognition</span>
-              </h3>
-              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                The admin team quickly checks the content. Once approved, your profile and name are published on the <strong>Wall of Contributors</strong> and your contribution count increases.
-              </p>
-              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/30 p-3 rounded-2xl border border-emerald-200/50 dark:border-emerald-900/30">
-                🏷️ Your name will also be permanently watermarked on every downloaded PDF page as the contributor!
-              </div>
-            </div>
-
-          </div>
-
-          {/* Special Helper: How to set Google Drive permission */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-orange-50 to-amber-50 dark:from-zinc-900 dark:to-zinc-850 border border-orange-200/80 dark:border-zinc-700/80 space-y-4">
-            <div className="flex items-center space-x-2 text-base font-bold text-gray-900 dark:text-white">
-              <AlertCircle className="w-5 h-5 text-[#FF6600]" />
-              <span>How to share your Google Drive link correctly:</span>
-            </div>
-            
-            <ol className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 space-y-2 list-decimal list-inside leading-relaxed">
-              <li>In your Google Drive, right-click on the note's PDF file and select <strong>Share</strong>.</li>
-              <li>Under the <strong>General Access</strong> section, change <em>Restricted</em> to <strong>"Anyone with the link"</strong>.</li>
-              <li>Keep the role as <strong>Viewer</strong> (to protect your original file from being edited).</li>
-              <li>Click <strong>Copy link</strong> and paste it into our note submission form.</li>
+            <ol className="list-inside list-decimal space-y-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              <li>In Google Drive, right-click on the PDF file and select <strong className="text-foreground">Share</strong>.</li>
+              <li>Under <strong className="text-foreground">General Access</strong>, change <em>Restricted</em> to <strong className="text-foreground">Anyone with the link</strong>.</li>
+              <li>Keep the role as <strong className="text-foreground">Viewer</strong> so your original file cannot be edited.</li>
+              <li>Click <strong className="text-foreground">Copy link</strong> and paste it into the submission form.</li>
             </ol>
           </div>
 
-          {/* Contributor Action Banner */}
-          <div className="relative overflow-hidden bg-gradient-to-r from-[#FF6600] to-amber-600 rounded-3xl p-8 sm:p-12 text-white shadow-xl">
-            <div className="relative z-10 max-w-2xl space-y-4">
-              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold text-white">
-                <Sparkles className="w-3.5 h-3.5 text-yellow-200" />
-                <span>Join the UIU Student Movement</span>
-              </div>
-
-              <h2 className="text-2xl sm:text-4xl font-extrabold leading-tight">
-                Ready to Help Your Fellow UIUans?
+          <div className="glass-elevated flex flex-col justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:p-6">
+            <div>
+              <h2 className="font-display text-lg font-bold text-foreground">
+                Ready to help your fellow UIUans?
               </h2>
-
-              <p className="text-sm sm:text-base text-orange-100 leading-relaxed">
-                A single note shared by you can save a classmate's entire semester. Join the student-led knowledge-sharing movement today.
+              <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+                Share a note or solve today to get credited on every download and on the Wall of Contributors.
               </p>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <button
-                  onClick={() => setIsContributeModalOpen(true)}
-                  className="flex items-center space-x-2 px-6 py-3 rounded-2xl bg-white text-orange-600 font-bold text-sm shadow-md hover:bg-orange-50 transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                >
-                  <UploadCloud className="w-4 h-4" />
-                  <span>Submit Notes / Direct PDF</span>
-                </button>
-
-                <Link
-                  to="/contributors"
-                  className="flex items-center space-x-2 px-6 py-3 rounded-2xl bg-black/20 hover:bg-black/30 backdrop-blur-md text-white font-bold text-sm transition-all border border-white/20"
-                >
-                  <Users className="w-4 h-4" />
-                  <span>View Wall of Contributors</span>
-                </Link>
-              </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                onClick={() => setIsContributeModalOpen(true)}
+                className="btn-radial-primary inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold sm:text-sm"
+              >
+                <UploadCloud className="h-4 w-4" />
+                <span>Submit Notes</span>
+              </button>
+              <Link
+                to="/contributors"
+                className="glass-pill inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 sm:text-sm"
+              >
+                <Users className="h-4 w-4 text-muted-foreground" />
+                <span>Contributors</span>
+              </Link>
             </div>
           </div>
         </section>
       )}
 
-      {/* ========================================================================= */}
-      {/* TAB 3: FAQs */}
-      {/* ========================================================================= */}
-      {activeTab === 'faq' && (
-        <section className="space-y-4 max-w-3xl mx-auto animate-in fade-in duration-300">
-          <div className="text-center max-w-xl mx-auto pb-4 space-y-1">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
-              Frequently Asked Questions (FAQs)
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-              Clear answers to common questions about using and contributing to UIU Note Share:
-            </p>
-          </div>
+      {/* TAB 3: KEYBOARD SHORTCUTS DIRECTORY */}
+      {activeTab === 'shortcuts' && (
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {(
+            [
+              ['Navigation', 'Interface'],
+              ['Quick Jump', 'Search & Actions'],
+            ] as ShortcutCategory[][]
+          ).map((columnCategories, colIdx) => (
+            <div key={colIdx} className="glass-card flex flex-col gap-5 rounded-2xl p-5">
+              {columnCategories.map((category) => (
+                <div key={category} className="space-y-1.5">
+                  <div className="flex items-center gap-2 border-b border-border/40 pb-2">
+                    <Keyboard className="h-3.5 w-3.5 text-primary" />
+                    <h2 className="font-display text-sm font-bold text-card-foreground">{category}</h2>
+                  </div>
+                  <ul className="divide-y divide-border/40">
+                    {KEYBOARD_SHORTCUTS.filter((s) => s.category === category).map((item) => (
+                      <li
+                        key={`${category}-${item.description}`}
+                        className="flex items-center justify-between gap-3 py-2 text-xs"
+                      >
+                        <span className="text-foreground/85">{item.description}</span>
+                        <span className="flex shrink-0 items-center gap-1">
+                          {item.keys.map((k) => (
+                            <kbd
+                              key={k}
+                              className="rounded border border-border/70 bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground"
+                            >
+                              {k}
+                            </kbd>
+                          ))}
+                          {item.altKeys && (
+                            <>
+                              <span className="text-[10px] text-muted-foreground">/</span>
+                              {item.altKeys.map((k) => (
+                                <kbd
+                                  key={k}
+                                  className="rounded border border-border/70 bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground"
+                                >
+                                  {k}
+                                </kbd>
+                              ))}
+                            </>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
 
-          <div className="space-y-3">
+      {/* TAB 4: FAQs */}
+      {activeTab === 'faq' && (
+        <section className="mx-auto max-w-3xl">
+          <div className="glass-panel divide-y divide-border/40 overflow-hidden rounded-2xl">
             {faqs.map((faq, index) => {
               const isOpen = openFaq === index;
               return (
-                <div
-                  key={index}
-                  className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800 rounded-2xl overflow-hidden transition-colors"
-                >
+                <div key={index}>
                   <button
                     onClick={() => toggleFaq(index)}
-                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-gray-50/50 dark:hover:bg-zinc-800/40 transition-colors"
+                    aria-expanded={isOpen}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]"
                   >
-                    <span className="font-bold text-sm sm:text-base text-gray-900 dark:text-white">
+                    <span className="font-display text-sm font-semibold text-card-foreground sm:text-base">
                       {faq.q}
                     </span>
-                    <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 shrink-0 ${isOpen ? 'rotate-180 text-[#FF6600]' : ''}`} />
+                    <ChevronDown
+                      className={cn(
+                        'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                        isOpen && 'rotate-180 text-primary'
+                      )}
+                    />
                   </button>
 
                   {isOpen && (
-                    <div className="px-5 pb-4 pt-1 text-xs sm:text-sm text-gray-600 dark:text-gray-400 border-t border-gray-100 dark:border-zinc-800/80 leading-relaxed bg-orange-50/30 dark:bg-zinc-900/40">
+                    <div className="bg-foreground/[0.025] px-5 py-3.5 text-xs leading-relaxed text-muted-foreground dark:bg-white/[0.025] sm:text-sm">
                       {faq.a}
                     </div>
                   )}
@@ -434,14 +485,10 @@ export const HowToUsePage: React.FC = () => {
         </section>
       )}
 
-
-
-      {/* Contribute Modal */}
       <ContributeModal
         isOpen={isContributeModalOpen}
         onClose={() => setIsContributeModalOpen(false)}
       />
-
     </div>
   );
 };

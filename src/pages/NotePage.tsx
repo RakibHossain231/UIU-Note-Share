@@ -21,7 +21,6 @@ export const NotePage: React.FC = () => {
     [resources, item]
   );
 
-  // Resources load asynchronously on a fresh tab, so wait a little before declaring "not found"
   useEffect(() => {
     setTimedOut(false);
     const t = window.setTimeout(() => setTimedOut(true), 8000);
@@ -33,7 +32,6 @@ export const NotePage: React.FC = () => {
   }, [item]);
 
   const handleClose = () => {
-    // Go back to where the user came from (course page, same category); fall back to the course page
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (idx > 0) {
       navigate(-1);
@@ -49,16 +47,16 @@ export const NotePage: React.FC = () => {
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
         {timedOut ? (
           <>
-            <h1 className="text-xl font-bold">Note not found</h1>
-            <p className="max-w-sm text-sm text-gray-500 dark:text-gray-400">
+            <h1 className="text-xl font-bold text-foreground">Note not found</h1>
+            <p className="max-w-sm text-sm text-muted-foreground">
               This note may have been removed, or the link is incorrect.
             </p>
-            <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-[#FF6600] hover:underline">
+            <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline">
               <ArrowLeft className="h-4 w-4" /> Back to all courses
             </Link>
           </>
         ) : (
-          <Loader2 className="h-8 w-8 animate-spin text-[#FF6600]" aria-label="Loading note" />
+          <Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Loading note" />
         )}
       </div>
     );
@@ -66,7 +64,6 @@ export const NotePage: React.FC = () => {
 
   return (
     <PdfModalViewer
-      asPage
       items={[item]}
       activeItemId={item.id}
       onSelectTab={() => {}}

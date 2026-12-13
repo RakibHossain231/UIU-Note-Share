@@ -1,28 +1,89 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  BookOpen, 
-  Sparkles,  
-  Search, 
-  FolderPlus, 
-  GraduationCap, 
-  Users, 
-  Filter,
-  CheckCircle2,
-  FileText
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  BookOpen,
+  Search,
+  GraduationCap,
+  UploadCloud,
+  HelpCircle,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import { useData } from '../context/DataContext';
+import { useSidebar } from '../context/SidebarContext';
+import { useNavigationTrail } from '../context/NavigationContext';
 import { CourseCard } from '../components/CourseCard';
 import { DepartmentFilter } from '../components/DepartmentFilter';
-import { cn } from '@/lib/utils';
+import { PageSearchInput } from '../components/PageSearchInput';
+import { TrimesterDropdown } from '../components/TrimesterDropdown';
+import { StickyToolbar } from '../components/StickyToolbar';
+import { ContributeModal } from '../components/ContributeModal';
 
 export const HomePage: React.FC = () => {
-  const { courses, resources, contributors, visitorCount, selectedDepartment, searchQuery, setSearchQuery } = useData();
-  const [selectedTrimester, setSelectedTrimester] = useState<number | 'all'>('all');
+  const { courses, resources, contributors, visitorCount, searchQuery, setSearchQuery } = useData();
+  const { isCollapsed } = useSidebar();
+  const { setNestedNodes } = useNavigationTrail();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isContributeOpen, setIsContributeOpen] = useState(false);
 
-  // Filter courses by department, trimester, and search query
+  const selectedDepartment = searchParams.get('dept') || 'All';
+  const rawTrim = searchParams.get('trim');
+  const parsedTrim = rawTrim ? Number(rawTrim) : NaN;
+  const selectedTrimester: number | 'all' =
+    Number.isInteger(parsedTrim) && parsedTrim >= 1 && parsedTrim <= 12 ? parsedTrim : 'all';
+
+  const setSelectedDepartment = useCallback(
+    (dept: string) => {
+      if (dept.toLowerCase() === selectedDepartment.toLowerCase()) return;
+      const next = new URLSearchParams(searchParams);
+      if (dept === 'All') {
+        next.delete('dept');
+      } else {
+        next.set('dept', dept);
+      }
+      setSearchParams(next);
+    },
+    [selectedDepartment, searchParams, setSearchParams]
+  );
+
+  const setSelectedTrimester = useCallback(
+    (trim: number | 'all') => {
+      if (trim === selectedTrimester) return;
+      const next = new URLSearchParams(searchParams);
+      if (trim === 'all') {
+        next.delete('trim');
+      } else {
+        next.set('trim', String(trim));
+      }
+      setSearchParams(next);
+    },
+    [selectedTrimester, searchParams, setSearchParams]
+  );
+
+  const resetFilters = useCallback(() => {
+    setSearchParams({});
+  }, [setSearchParams]);
+
+  // Sync nested filter/search depth into the breadcrumb path
+  useEffect(() => {
+    if (searchQuery.trim()) {
+      setNestedNodes([{ label: `Search: "${searchQuery.trim()}"` }], () => {
+        setSearchQuery('');
+      });
+      return;
+    }
+    const nodes: Array<{ label: string; to?: string; onClick?: () => void }> = [];
+    if (selectedDepartment !== 'All') {
+      nodes.push({
+        label: selectedDepartment,
+        to: `/?dept=${encodeURIComponent(selectedDepartment)}`,
+      });
+    }
+    if (selectedTrimester !== 'all') {
+      nodes.push({ label: `Trimester-${selectedTrimester}` });
+    }
+    setNestedNodes(nodes);
+  }, [searchQuery, selectedDepartment, selectedTrimester, setNestedNodes, setSearchQuery]);
+
   const filteredCourses = useMemo(() => {
-    // 1. If searching, perform universal global search across all departments and trimesters!
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().replace(/[\s-]/g, '');
       return courses.filter((course) => {
@@ -34,13 +95,10 @@ export const HomePage: React.FC = () => {
       });
     }
 
-    // 2. When not searching, filter by the selected department and trimester
     return courses.filter((course) => {
-      // Department filter
       if (selectedDepartment !== 'All' && course.department.toLowerCase() !== selectedDepartment.toLowerCase()) {
         return false;
       }
-      // Trimester filter
       if (selectedTrimester !== 'all' && course.trimester !== selectedTrimester) {
         return false;
       }
@@ -48,170 +106,136 @@ export const HomePage: React.FC = () => {
     });
   }, [courses, selectedDepartment, selectedTrimester, searchQuery]);
 
-  const ink = 'border-foreground dark:border-border';
+  const gridColsClass = isCollapsed
+    ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+    : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3';
 
-  const SectionTitle: React.FC<{ icon: React.ReactNode; title: string; count: React.ReactNode }> = ({ icon, title, count }) => (
-    <div className={cn('flex items-center gap-3 border-b-2 pb-3', ink)}>
-      <span className="flex h-8 w-8 items-center justify-center bg-primary text-primary-foreground">{icon}</span>
-      <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h2>
-      <span className="ml-auto bg-foreground px-2 py-0.5 font-mono text-xs font-bold text-background">{count}</span>
-    </div>
-  );
-
-  const Grid: React.FC<{ list: typeof courses; prefix?: string }> = ({ list, prefix = '' }) => (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-      {list.map((course) => (
-        <CourseCard key={`${prefix}${course.id}`} course={course} />
-      ))}
-    </div>
-  );
-
-  const stats = [
-    { label: 'Courses Archived', value: `${courses.length}+`, accent: false },
-    { label: 'Verified Solves & Notes', value: `${resources.length}+`, accent: true },
-    { label: 'Total Visitors', value: `${visitorCount.toLocaleString()}+`, accent: false },
-    { label: 'Active Contributors', value: `${contributors.length}`, accent: false },
-    { label: 'Free Forever', value: '100%', accent: true },
-  ];
+  const isSearching = Boolean(searchQuery.trim());
 
   return (
-    <div className="space-y-12 pb-16">
-
-      {/* Hero (hidden during search) */}
-      {!searchQuery.trim() && (
-        <motion.section
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: 'easeOut' }}
-          className="hard paper-grid grid gap-8 bg-card p-6 sm:p-8 lg:grid-cols-[1.35fr_1fr] lg:gap-10 lg:p-10"
-        >
-          <div className="flex flex-col items-start gap-5">
-            <div className={cn('inline-flex items-center gap-2 border-2 bg-background px-2.5 py-1 font-mono text-[11px] font-bold uppercase', ink)}>
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>United International University (UIU) Open Knowledge Repository</span>
-            </div>
-
-            <h1 className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-              All Your UIU{' '}
-              <span className="bg-primary px-2 text-primary-foreground [box-decoration-break:clone]">Handnotes &amp; Solves</span>{' '}
-              in One Place.
-            </h1>
-
-            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Free, fast, and community-driven archive of handwritten lecture notes, midterm &amp; final question solves, class tests, and assignments for CSE, Data Science, and all departments.
-            </p>
+    <div className="space-y-5 pb-14">
+      {/* Minimal Top Bar */}
+      <section className="glass-elevated flex flex-col justify-between gap-3 rounded-2xl px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+        <div className="min-w-0 space-y-1">
+          <h1 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+            UIU <span className="text-primary">Handnotes &amp; Solves</span> Repository
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              <strong className="font-mono font-semibold text-foreground">{courses.length}+</strong> Courses
+            </span>
+            <span aria-hidden>·</span>
+            <span>
+              <strong className="font-mono font-semibold text-primary">{resources.length}+</strong> Solves &amp; Notes
+            </span>
+            <span aria-hidden>·</span>
+            <span>
+              <strong className="font-mono font-semibold text-foreground">{contributors.length}</strong> Contributors
+            </span>
+            <span aria-hidden className="hidden sm:inline">·</span>
+            <span className="hidden sm:inline">
+              <strong className="font-mono font-semibold text-foreground">{visitorCount.toLocaleString()}+</strong> Visits
+            </span>
           </div>
+        </div>
 
-          <dl className={cn('self-end border-2 bg-background', ink)}>
-            {stats.map((s, i) => (
-              <div
-                key={s.label}
-                className={cn('flex items-baseline justify-between gap-4 px-4 py-3', i > 0 && 'border-t-2 border-dashed border-border')}
-              >
-                <dt className="text-xs font-medium text-muted-foreground sm:text-sm">{s.label}</dt>
-                <dd className={cn('font-mono text-2xl font-bold tabular-nums', s.accent && 'text-primary')}>{s.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </motion.section>
-      )}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsContributeOpen(true)}
+            className="btn-radial-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold"
+          >
+            <UploadCloud className="h-3.5 w-3.5" />
+            <span>Contribute Notes</span>
+          </button>
+          <Link
+            to="/how-to-use"
+            className="glass-pill inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-muted-foreground" />
+            <span>Guide</span>
+          </Link>
+        </div>
+      </section>
 
-      {searchQuery.trim() ? (
-        /* SEARCH RESULTS VIEW */
-        <section className="space-y-6">
-          <SectionTitle
-            icon={<Search className="h-4 w-4" />}
-            title="Search Results"
-            count={`${filteredCourses.length} ${filteredCourses.length === 1 ? 'course' : 'courses'} found`}
+      {/* Sticky Single-Row Toolbar: In-Page Search + Department Dropdown + Trimester Dropdown */}
+      <StickyToolbar className="p-3 sm:p-3.5">
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+          <PageSearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search course code, title, or acronym (e.g. CSE 2118, Algo)..."
+            ariaLabel="Search courses"
+            className="flex-1"
           />
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <p className="text-sm text-muted-foreground">
-              Showing matching courses for &quot;<span className="font-bold text-foreground">{searchQuery}</span>&quot; across all departments and trimesters.
+          {!isSearching && (
+            <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
+              <DepartmentFilter
+                value={selectedDepartment}
+                onChange={setSelectedDepartment}
+              />
+              <TrimesterDropdown
+                value={selectedTrimester}
+                onChange={setSelectedTrimester}
+              />
+            </div>
+          )}
+        </div>
+      </StickyToolbar>
+
+      {/* Courses / Search Results Section */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/12 text-primary">
+            {isSearching ? <Search className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
+          </span>
+          <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+            {isSearching ? 'Search Results' : 'Courses'}
+          </h2>
+          <span className="glass-pill ml-auto rounded-lg px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-muted-foreground">
+            {filteredCourses.length} {filteredCourses.length === 1 ? 'course' : 'courses'}
+          </span>
+        </div>
+
+        {filteredCourses.length === 0 ? (
+          <div className="glass-panel rounded-2xl px-6 py-12 text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/12 text-primary">
+              <GraduationCap className="h-6 w-6" />
+            </div>
+            <h3 className="font-display text-base font-bold text-foreground">
+              {isSearching ? `No courses match "${searchQuery}"` : 'No courses match your filter'}
+            </h3>
+            <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground sm:text-sm">
+              {isSearching
+                ? 'Try searching by course code (e.g. CSE 2213, EEE), course title (e.g. Algorithm), or acronym.'
+                : 'Try selecting a different trimester or department.'}
             </p>
             <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className={cn('inline-flex items-center gap-2 self-start border-2 px-3 py-2 font-mono text-xs font-bold uppercase hover:bg-accent sm:self-auto', ink)}
+              onClick={() => {
+                if (isSearching) {
+                  setSearchQuery('');
+                } else {
+                  resetFilters();
+                }
+              }}
+              className="btn-radial-primary mt-4 rounded-lg px-4 py-2 text-xs font-semibold sm:text-sm"
             >
-              <span>Clear Search</span>
-              <span className="text-sm leading-none">&times;</span>
+              {isSearching ? 'Clear search' : 'Reset filters'}
             </button>
           </div>
-
-          {filteredCourses.length === 0 ? (
-            <div className={cn('border-2 border-dashed bg-card px-4 py-16 text-center', ink)}>
-              <GraduationCap className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
-              <h3 className="text-lg font-bold">No courses match &quot;{searchQuery}&quot;</h3>
-              <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-                Try searching by course code (e.g. CSE 2213, EEE), course title (e.g. Algorithm), or acronym.
-              </p>
-              <button
-                onClick={() => setSearchQuery('')}
-                className={cn('mt-5 border-2 bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-md', ink)}
-              >
-                Clear Search &amp; View All Courses
-              </button>
-            </div>
-          ) : (
-            <Grid list={filteredCourses} />
-          )}
-        </section>
-      ) : (
-        /* BROWSE VIEW */
-        <section className="space-y-8">
-          <div className="space-y-3">
-            <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Select Department</h3>
-            <DepartmentFilter />
+        ) : (
+          <div className={gridColsClass}>
+            {filteredCourses.map((course) => (
+              <CourseCard key={course.id} course={course} />
+            ))}
           </div>
+        )}
+      </section>
 
-          <div className={cn('flex overflow-x-auto border-2 scrollbar-none', ink)}>
-            {(['all', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as Array<number | 'all'>).map((trim, i) => {
-              const active = selectedTrimester === trim;
-              return (
-                <button
-                  key={trim}
-                  onClick={() => setSelectedTrimester(trim)}
-                  aria-pressed={active}
-                  className={cn(
-                    'whitespace-nowrap px-4 py-2.5 font-mono text-xs font-bold uppercase transition-colors',
-                    i > 0 && 'border-l-2 border-foreground dark:border-border',
-                    active ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-accent'
-                  )}
-                >
-                  {trim === 'all' ? 'All Trimesters' : `Trimester ${trim}`}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-6">
-            <SectionTitle
-              icon={<BookOpen className="h-4 w-4" />}
-              title="Courses"
-              count={`${filteredCourses.length} ${filteredCourses.length === 1 ? 'course' : 'courses'} found`}
-            />
-
-            {filteredCourses.length === 0 ? (
-              <div className={cn('border-2 border-dashed bg-card px-4 py-16 text-center', ink)}>
-                <GraduationCap className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
-                <h3 className="text-lg font-bold">No courses match your filter</h3>
-                <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-                  Try selecting a different trimester or department.
-                </p>
-                <button
-                  onClick={() => setSelectedTrimester('all')}
-                  className={cn('mt-5 border-2 bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-md', ink)}
-                >
-                  Reset Filters
-                </button>
-              </div>
-            ) : (
-              <Grid list={filteredCourses} />
-            )}
-          </div>
-        </section>
-      )}
-
+      <ContributeModal
+        isOpen={isContributeOpen}
+        onClose={() => setIsContributeOpen(false)}
+      />
     </div>
   );
 };

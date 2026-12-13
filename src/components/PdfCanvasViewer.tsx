@@ -93,7 +93,7 @@ const PdfPage: React.FC<PdfPageProps> = ({ pdf, pageNumber, scale, rotation, wid
         holder.current = el;
         wrapRef(el);
       }}
-      className="relative bg-white shadow-lg"
+      className="relative rounded-md border border-white/10 bg-white shadow-xl"
       style={{ width, height }}
     >
       <canvas ref={canvasRef} className="block h-full w-full" />
@@ -250,7 +250,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({ fileUrl, zoom,
           drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
           setGrabbing(true);
         }}
-        className={`h-full w-full overflow-auto bg-zinc-950 select-none ${grabbing ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`h-full w-full overflow-auto bg-[#070A14] select-none ${grabbing ? 'cursor-grabbing' : 'cursor-grab'}`}
       >
         <div className="mx-auto flex w-max flex-col gap-3 p-3">
           {pdf &&
@@ -272,7 +272,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({ fileUrl, zoom,
       </div>
 
       {pdf && (
-        <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-zinc-900/90 px-3 py-1 font-mono text-xs font-semibold text-white shadow-lg">
+        <div className="glass-panel-strong pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full px-4 py-1.5 font-mono text-xs font-semibold text-foreground shadow-lg">
           Page {currentPage} / {pdf.numPages}
         </div>
       )}
