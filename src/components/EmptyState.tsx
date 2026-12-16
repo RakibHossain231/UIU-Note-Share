@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileQuestion, PlusCircle, Sparkles, Send } from 'lucide-react';
+import { FileQuestion, Sparkles, Send } from 'lucide-react';
 
 interface EmptyStateProps {
   title?: string;
@@ -10,37 +10,37 @@ interface EmptyStateProps {
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
   title = 'No resources uploaded yet',
-  description = 'Be the first hero to share notes, exam solves, or CT questions for this section!',
+  description = 'Be the first to share notes, exam solves, or CT questions for this section.',
   onRequestClick,
   categoryName
 }) => {
   return (
-    <div className="flex flex-col items-center justify-center text-center p-8 sm:p-12 border-2 border-dashed border-gray-200 dark:border-zinc-800 rounded-3xl bg-gray-50/50 dark:bg-zinc-900/30 my-6">
-      <div className="w-16 h-16 rounded-2xl bg-orange-100 dark:bg-orange-950/40 text-[#FF6600] flex items-center justify-center mb-4 shadow-inner">
-        <FileQuestion className="w-8 h-8" />
+    <div className="glass-panel my-6 flex flex-col items-center justify-center rounded-3xl p-8 text-center sm:p-12">
+      <div className="radial-orb-accent mb-4 flex h-14 w-14 items-center justify-center rounded-full text-white">
+        <FileQuestion className="h-7 w-7" />
       </div>
 
-      <h4 className="text-lg font-bold text-gray-900 dark:text-white">
+      <h4 className="font-display text-lg font-bold text-foreground">
         {title} {categoryName ? `in ${categoryName}` : ''}
       </h4>
 
-      <p className="mt-1.5 text-sm text-gray-500 dark:text-gray-400 max-w-md leading-relaxed">
+      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">
         {description}
       </p>
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button
           onClick={onRequestClick}
-          className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-[#FF6600] text-white font-semibold text-sm hover:bg-orange-600 transition-colors shadow-md shadow-orange-500/20"
+          className="btn-radial-primary inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold"
         >
-          <Send className="w-4 h-4" />
-          <span>Request Notes for this Course</span>
+          <Send className="h-4 w-4" />
+          <span>Request notes for this course</span>
         </button>
       </div>
 
-      <div className="mt-4 flex items-center space-x-1.5 text-xs text-gray-400">
-        <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-        <span>Have these notes? Send them to get featured on the Wall of Contributors!</span>
+      <div className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Sparkles className="h-3.5 w-3.5 text-primary" />
+        <span>Have these notes? Submit them to get featured on the Wall of Contributors.</span>
       </div>
     </div>
   );

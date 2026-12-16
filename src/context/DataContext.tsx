@@ -6,6 +6,8 @@ import { SupabaseService } from '../services/supabaseService';
 import { checkSupabaseConnection } from '../services/supabaseClient';
 import { DepartmentInfo } from '../data/departments';
 import { INITIAL_COURSES } from '../data/courses';
+import { useToast } from './ToastContext';
+import { UnsaveConfirmModal } from '../components/UnsaveConfirmModal';
 
 interface DataContextType {
   courses: Course[];
@@ -94,6 +96,7 @@ const sanitizeResources = (resList: ResourceItem[]): ResourceItem[] => {
 };
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { showToast } = useToast();
   const [courses, setCourses] = useState<Course[]>([]);
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [contributors, setContributors] = useState<Contributor[]>([]);
@@ -102,6 +105,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [selectedDepartment, setSelectedDepartment] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [pinnedCourseIds, setPinnedCourseIds] = useState<string[]>([]);
+  const [pendingUnsaveId, setPendingUnsaveId] = useState<string | null>(null);
   const [noteRequests, setNoteRequests] = useState<NoteRequest[]>([]);
   const [pendingContributions, setPendingContributions] = useState<PendingContribution[]>(() => StorageService.getPendingContributions());
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
@@ -400,10 +404,31 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setDepartments(StorageService.getDepartments());
   };
 
-  const handleTogglePin = (courseId: string) => {
+  const executeTogglePin = (courseId: string) => {
+    const wasSaved = pinnedCourseIds.includes(courseId);
     const updated = StorageService.togglePinCourse(courseId);
     setPinnedCourseIds(updated);
+
+    const course = courses.find(c => c.id === courseId);
+    const name = course ? course.code : 'Course';
+    if (wasSaved) {
+      showToast({ message: `${name} removed from Saved`, variant: 'removed' });
+    } else {
+      showToast({ message: `${name} saved`, variant: 'saved', actionLabel: 'View', actionTo: '/saved' });
+    }
   };
+
+  const handleTogglePin = (courseId: string) => {
+    if (pinnedCourseIds.includes(courseId)) {
+      setPendingUnsaveId(courseId);
+      return;
+    }
+    executeTogglePin(courseId);
+  };
+
+  const pendingUnsaveCourse = pendingUnsaveId
+    ? courses.find(c => c.id === pendingUnsaveId) || null
+    : null;
 
   // Clean up orphan pinned course IDs if courses don't contain them
   useEffect(() => {
@@ -786,6 +811,16 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }}
     >
       {children}
+      <UnsaveConfirmModal
+        course={pendingUnsaveCourse}
+        onCancel={() => setPendingUnsaveId(null)}
+        onConfirm={() => {
+          if (pendingUnsaveId) {
+            executeTogglePin(pendingUnsaveId);
+          }
+          setPendingUnsaveId(null);
+        }}
+      />
     </DataContext.Provider>
   );
 };

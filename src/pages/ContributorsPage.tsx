@@ -1,30 +1,61 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  Users, 
-  Award, 
-  Sparkles, 
-  Heart, 
-  Mail, 
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  Award,
+  Mail,
   ExternalLink,
   PlusCircle,
-  CheckCircle2,
-  FileCheck2
 } from 'lucide-react';
 import { FacebookIcon, LinkedinIcon, GithubIcon } from '../components/SocialIcons';
 import { useData } from '../context/DataContext';
+import { useSidebar } from '../context/SidebarContext';
+import { useNavigationTrail } from '../context/NavigationContext';
 import { DepartmentFilter } from '../components/DepartmentFilter';
+import { PageSearchInput } from '../components/PageSearchInput';
+import { StickyToolbar } from '../components/StickyToolbar';
 import { ContributeModal } from '../components/ContributeModal';
 
 export const ContributorsPage: React.FC = () => {
-  const { contributors, resources, selectedDepartment, setSelectedDepartment } = useData();
-
+  const { contributors, resources } = useData();
+  const { isCollapsed } = useSidebar();
+  const { setNestedNodes } = useNavigationTrail();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [isContributeModalOpen, setIsContributeModalOpen] = useState(false);
+  const [query, setQuery] = useState('');
 
-  // Filter contributors by selected department and sort by contributions count
+  const selectedDepartment = searchParams.get('dept') || 'All';
+
+  const setSelectedDepartment = useCallback(
+    (dept: string) => {
+      if (dept.toLowerCase() === selectedDepartment.toLowerCase()) return;
+      if (dept === 'All') {
+        setSearchParams({});
+      } else {
+        setSearchParams({ dept });
+      }
+    },
+    [selectedDepartment, setSearchParams]
+  );
+
+  useEffect(() => {
+    setNestedNodes(selectedDepartment !== 'All' ? [{ label: selectedDepartment }] : []);
+  }, [selectedDepartment, setNestedNodes]);
+
   const filteredContributors = useMemo(() => {
-    const list = selectedDepartment === 'All' 
-      ? [...contributors] 
-      : contributors.filter(c => c.department.toLowerCase() === selectedDepartment.toLowerCase());
+    const q = query.trim().toLowerCase();
+    const list = contributors.filter(c => {
+      if (selectedDepartment !== 'All' && c.department.toLowerCase() !== selectedDepartment.toLowerCase()) {
+        return false;
+      }
+      if (q) {
+        return (
+          c.name.toLowerCase().includes(q) ||
+          c.department.toLowerCase().includes(q) ||
+          (c.batch || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
 
     return list.sort((a, b) => {
       const aCount = Math.max(
@@ -37,164 +68,168 @@ export const ContributorsPage: React.FC = () => {
       );
       return bCount - aCount;
     });
-  }, [contributors, resources, selectedDepartment]);
+  }, [contributors, resources, selectedDepartment, query]);
 
   const renderSocialIcon = (type?: string) => {
     switch (type) {
-      case 'facebook': return <FacebookIcon className="w-4 h-4 text-blue-500" />;
-      case 'linkedin': return <LinkedinIcon className="w-4 h-4 text-sky-500" />;
-      case 'github': return <GithubIcon className="w-4 h-4 text-gray-800 dark:text-gray-200" />;
-      case 'email': return <Mail className="w-4 h-4 text-orange-500" />;
-      default: return <ExternalLink className="w-4 h-4 text-gray-400" />;
+      case 'facebook': return <FacebookIcon className="h-4 w-4 text-info" />;
+      case 'linkedin': return <LinkedinIcon className="h-4 w-4 text-tertiary" />;
+      case 'github': return <GithubIcon className="h-4 w-4 text-foreground" />;
+      case 'email': return <Mail className="h-4 w-4 text-primary" />;
+      default: return <ExternalLink className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
-
-
   return (
-    <div className="space-y-12 pb-16">
-      
-      {/* Header Banner */}
-      <section className="text-center max-w-3xl mx-auto space-y-4 pt-4">
-        <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-400 text-xs font-bold">
-          <Award className="w-4 h-4 text-amber-500" />
-          <span>UIU Community Hall of Fame</span>
+    <div className="space-y-5 pb-14">
+      {/* Compact Header */}
+      <section className="glass-elevated flex flex-col justify-between gap-3 rounded-2xl px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+            <Award className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+              Wall of <span className="text-primary">Contributors</span>
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Honoring UIU students who shared handnotes, exam solves &amp; CT questions
+            </p>
+          </div>
         </div>
 
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-          Wall of <span className="text-[#FF6600]">Contributors</span>
-        </h1>
-
-        <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 leading-relaxed">
-          UIU Note Share is built on the spirit of mutual help and student solidarity. We proudly recognize every single student who generously donated their lecture handnotes, midterm & final exam solves, and CT questions.
-        </p>
-
-        <div className="flex items-center justify-center space-x-4 pt-2 text-xs font-semibold text-gray-500">
-          <span className="flex items-center space-x-1">
-            <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
-            <span>Honoring Peer Collaboration</span>
-          </span>
-          <span>•</span>
-          <span className="flex items-center space-x-1">
-            <FileCheck2 className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Verified Student Solves</span>
-          </span>
-        </div>
-
-        <div className="pt-3">
-          <button
-            onClick={() => setIsContributeModalOpen(true)}
-            className="inline-flex items-center space-x-2 px-6 py-3 rounded-2xl bg-[#FF6600] hover:bg-orange-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-500/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Submit Your Notes or Solves</span>
-          </button>
-        </div>
+        <button
+          onClick={() => setIsContributeModalOpen(true)}
+          className="btn-radial-primary inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 self-start rounded-lg px-4 py-2 text-xs font-semibold sm:self-auto"
+        >
+          <PlusCircle className="h-3.5 w-3.5" />
+          <span>Submit Notes or Solves</span>
+        </button>
       </section>
 
-      {/* Department Filter */}
-      <div className="space-y-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          Filter Contributors by Department
-        </h3>
-        <DepartmentFilter mode="contributors" />
-      </div>
+      {/* Sticky Single-Row Search + Department Dropdown */}
+      <StickyToolbar className="p-3 sm:p-3.5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <PageSearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search contributors by name, department, or batch..."
+            ariaLabel="Search contributors"
+            className="flex-1"
+          />
+          <DepartmentFilter
+            mode="contributors"
+            value={selectedDepartment}
+            onChange={setSelectedDepartment}
+          />
+        </div>
+      </StickyToolbar>
 
       {/* Contributors Grid */}
       {filteredContributors.length === 0 ? (
-        <div className="text-center py-12 bg-white dark:bg-[#1A1A1A] rounded-3xl border border-gray-200 dark:border-zinc-800 p-8 space-y-3">
-          <p className="text-gray-500 dark:text-gray-400 text-sm">No contributors found for this department yet.</p>
-          <button
-            onClick={() => setIsContributeModalOpen(true)}
-            className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#FF6600] text-white text-xs font-bold hover:bg-orange-600 transition-colors cursor-pointer"
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>Be the First to Contribute!</span>
-          </button>
+        <div className="glass-panel space-y-3 rounded-2xl p-10 text-center">
+          <p className="text-sm text-muted-foreground">
+            {query ? `No contributors match "${query}".` : 'No contributors found for this department yet.'}
+          </p>
+          {query ? (
+            <button
+              onClick={() => setQuery('')}
+              className="btn-radial-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold"
+            >
+              Clear search
+            </button>
+          ) : (
+            <button
+              onClick={() => setIsContributeModalOpen(true)}
+              className="btn-radial-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              <span>Be the first to contribute</span>
+            </button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div
+          className={
+            isCollapsed
+              ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+              : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'
+          }
+        >
           {filteredContributors.map((contrib) => {
-          const contribNotes = resources.filter(r => 
-            (r.contributor?.id && r.contributor.id === contrib.id) || 
-            (r.contributor?.name && contrib.name && r.contributor.name.trim().toLowerCase() === contrib.name.trim().toLowerCase())
-          );
-          const totalShared = Math.max(contribNotes.length, contrib.contributionsCount || 0);
+            const contribNotes = resources.filter(r =>
+              (r.contributor?.id && r.contributor.id === contrib.id) ||
+              (r.contributor?.name && contrib.name && r.contributor.name.trim().toLowerCase() === contrib.name.trim().toLowerCase())
+            );
+            const totalShared = Math.max(contribNotes.length, contrib.contributionsCount || 0);
 
-          return (
-            <div
-              key={contrib.id}
-              className="relative flex flex-col justify-between bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm hover:shadow-xl hover:border-[#FF6600]/40 transition-all group"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-4">
-                  <div className="relative">
+            return (
+              <div
+                key={contrib.id}
+                className="glass-card glass-card-hover flex flex-col justify-between rounded-2xl p-5"
+              >
+                <div>
+                  <div className="mb-3.5 flex items-start justify-between gap-3">
                     {contrib.avatarUrl ? (
                       <img
                         src={contrib.avatarUrl}
                         alt={contrib.name}
-                        className="w-16 h-16 rounded-2xl object-cover ring-2 ring-[#FF6600]/30 shadow-md group-hover:scale-105 transition-transform"
+                        className="h-14 w-14 rounded-full border border-border object-cover"
                       />
                     ) : (
-                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#FF6600] to-amber-400 text-white font-bold text-xl flex items-center justify-center shadow-md">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/12 font-display text-lg font-bold text-primary">
                         {contrib.name.charAt(0)}
                       </div>
                     )}
-                    <div className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-amber-400 text-black flex items-center justify-center shadow">
-                      <Award className="w-3.5 h-3.5" />
-                    </div>
+
+                    {contrib.socialUrl && (
+                      <a
+                        href={contrib.socialUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="glass-pill flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:border-primary/40"
+                        title="Connect Profile"
+                      >
+                        {renderSocialIcon(contrib.socialType)}
+                      </a>
+                    )}
                   </div>
 
-                  {contrib.socialUrl && (
-                    <a
-                      href={contrib.socialUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 hover:text-[#FF6600] hover:bg-orange-50 dark:hover:bg-zinc-700 transition-colors"
-                      title="Connect Profile"
-                    >
-                      {renderSocialIcon(contrib.socialType)}
-                    </a>
-                  )}
-                </div>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="font-display truncate text-base font-bold leading-snug text-card-foreground">
+                      {contrib.name}
+                    </h3>
+                    <Award className="h-4 w-4 shrink-0 text-primary" aria-label="Verified contributor" />
+                  </div>
 
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white leading-snug">
-                  {contrib.name}
-                </h3>
-
-                <div className="flex items-center space-x-2 mt-1.5">
-                  <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-orange-100 text-[#FF6600] dark:bg-orange-950/60 dark:text-orange-400">
-                    {contrib.department}
-                  </span>
-                  {contrib.batch && (
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {contrib.batch}
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <span className="glass-pill rounded-md px-2 py-0.5 text-xs font-semibold text-foreground">
+                      {contrib.department}
                     </span>
-                  )}
+                    {contrib.batch && (
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {contrib.batch}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3 text-xs">
+                  <span className="text-muted-foreground">Shared resources</span>
+                  <span className="rounded-md bg-primary/12 px-2.5 py-0.5 font-mono font-semibold tabular-nums text-primary">
+                    {totalShared} {totalShared === 1 ? 'Resource' : 'Resources'}
+                  </span>
                 </div>
               </div>
-
-              {/* Stat footer */}
-              <div className="mt-6 pt-4 border-t border-gray-100 dark:border-zinc-800/80 flex items-center justify-between text-xs">
-                <span className="text-gray-500">Shared Resources</span>
-                <span className="font-bold text-[#FF6600] bg-orange-50 dark:bg-orange-950/40 px-2.5 py-1 rounded-full">
-                  {totalShared} {totalShared === 1 ? 'Resource' : 'Resources'}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
       )}
 
-
-
-      {/* Contribution Submission Modal */}
       <ContributeModal
         isOpen={isContributeModalOpen}
         onClose={() => setIsContributeModalOpen(false)}
       />
-
     </div>
   );
 };

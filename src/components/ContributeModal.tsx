@@ -1,19 +1,19 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { 
-  X, 
-  UploadCloud, 
-  Link as LinkIcon, 
-  CheckCircle2, 
-  AlertCircle, 
-  Sparkles, 
-  User, 
-  Send, 
+import { createPortal } from 'react-dom';
+import {
+  X,
+  UploadCloud,
+  Link as LinkIcon,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  Send,
   Loader2,
   FileCheck,
-  Info
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { ResourceType } from '../types';
+import { cn } from '@/lib/utils';
 
 interface ContributeModalProps {
   isOpen: boolean;
@@ -28,10 +28,8 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
 }) => {
   const { courses, departments, submitContribution } = useData();
 
-  // Mode: Link vs Direct File Upload
   const [submissionType, setSubmissionType] = useState<'link' | 'file'>('link');
 
-  // Active departments that have at least one course
   const activeDepartments = useMemo(() => {
     const list = departments.filter(d =>
       courses.some(c => c.department.toLowerCase() === d.code.toLowerCase())
@@ -39,7 +37,6 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
     return list.length > 0 ? list : departments;
   }, [departments, courses]);
 
-  // Contributor Info
   const [contributorName, setContributorName] = useState('');
   const [department, setDepartment] = useState(() => {
     if (preselectedCourseId) {
@@ -52,7 +49,6 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
   const [socialType, setSocialType] = useState<'facebook' | 'linkedin' | 'github' | 'email'>('facebook');
   const [profileUrl, setProfileUrl] = useState('');
 
-  // Course Info: Available courses for selected department
   const availableCourses = useMemo(() => {
     return courses.filter(c => c.department.toLowerCase() === department.toLowerCase());
   }, [courses, department]);
@@ -61,7 +57,6 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
   const [customCourseCode, setCustomCourseCode] = useState('');
   const [customCourseTitle, setCustomCourseTitle] = useState('');
 
-  // Synchronize department & course when preselectedCourseId changes or when activeDepartments change
   useEffect(() => {
     if (preselectedCourseId) {
       const found = courses.find(c => c.id === preselectedCourseId);
@@ -77,7 +72,6 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
     }
   }, [preselectedCourseId, courses, activeDepartments]);
 
-  // When department changes, if selectedCourseId is not in availableCourses and not 'other', auto select first course
   useEffect(() => {
     if (selectedCourseId !== 'other' && !availableCourses.some(c => c.id === selectedCourseId)) {
       if (availableCourses.length > 0) {
@@ -88,20 +82,26 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
     }
   }, [availableCourses, selectedCourseId]);
 
-  // Resource Info
+  // Close on Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
   const [resourceType, setResourceType] = useState<ResourceType>('handnote');
   const [trimesterCode, setTrimesterCode] = useState('Fall 2024');
   const [notes, setNotes] = useState('');
 
-  // Link submission
   const [driveLink, setDriveLink] = useState('');
 
-  // File submission
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Status
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -134,10 +134,9 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
   };
 
   const handleFileSelected = (file: File) => {
-    // Supabase Free Tier single-file upload limit is 50MB
     const maxSize = 50 * 1024 * 1024;
     if (file.size > maxSize) {
-      setErrorMessage('Direct upload-এ ফাইলের সর্বোচ্চ সীমা 50 MB। ৫০ MB-র বেশি বড় ফাইলের জন্য (যেমন 100 MB, 200 MB বা ১ GB) অনুগ্রহ করে "Google Drive / Public Link" অপশনটি ব্যবহার করুন।');
+      setErrorMessage('Max direct upload size is 50 MB. For larger files, use the Drive Link option.');
       return;
     }
     setErrorMessage(null);
@@ -149,18 +148,17 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
     setErrorMessage(null);
 
     if (!contributorName.trim()) {
-      setErrorMessage('Please provide your name so we can give you proper credit!');
+      setErrorMessage('Please enter your name.');
       return;
     }
 
-    // Determine course code and title
     let finalCode = '';
     let finalTitle = '';
     let finalCourseId = selectedCourseId;
 
     if (selectedCourseId === 'other') {
       if (!customCourseCode.trim() || !customCourseTitle.trim()) {
-        setErrorMessage('Please specify the Course Code and Course Title.');
+        setErrorMessage('Please enter both Course Code and Title.');
         return;
       }
       finalCode = customCourseCode.trim().toUpperCase();
@@ -179,12 +177,12 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
 
     if (submissionType === 'link') {
       if (!driveLink.trim()) {
-        setErrorMessage('Please enter the Google Drive / Public shareable link.');
+        setErrorMessage('Please paste a Google Drive or public link.');
         return;
       }
     } else {
       if (!selectedFile) {
-        setErrorMessage('Please select or drag a PDF / Document file to upload.');
+        setErrorMessage('Please select a file to upload.');
         return;
       }
     }
@@ -222,9 +220,9 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
         setTimeout(() => {
           setIsSuccess(false);
           onClose();
-        }, 3000);
+        }, 2600);
       } else {
-        setErrorMessage(res.error || 'Failed to submit contribution. Please try again.');
+        setErrorMessage(res.error || 'Submission failed. Please try again.');
       }
     } catch (err: any) {
       setErrorMessage(err?.message || 'An error occurred during submission.');
@@ -233,63 +231,75 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/75 backdrop-blur-md p-3 sm:p-4">
-      <div className="flex min-h-full items-start justify-center py-6 sm:py-10">
-        <div className="bg-white dark:bg-[#1E1E1E] border border-gray-200 dark:border-zinc-800 rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl relative my-auto animate-in fade-in zoom-in-95 duration-200">
-          <button
-            onClick={onClose}
-            className="absolute top-5 right-5 p-2 rounded-xl text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-            aria-label="Close modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
+  const inputClass =
+    'glass-input w-full rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/75 transition-colors focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20';
 
-          {isSuccess ? (
-            <div className="py-12 text-center space-y-4">
-              <div className="w-16 h-16 bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto animate-bounce">
-                <CheckCircle2 className="w-9 h-9" />
-              </div>
-              <h3 className="text-2xl font-black text-gray-900 dark:text-white">
-                Contribution Received! 🎉
-              </h3>
-              <p className="text-sm text-gray-600 dark:text-gray-300 max-w-md mx-auto leading-relaxed">
-                Thank you, <span className="font-bold text-[#FF6600]">{contributorName}</span>! Your note has been submitted for admin verification. Once verified, your resource will be published and your name will be honored on the Wall of Contributors!
-              </p>
+  const labelClass = 'mb-1 block text-[11px] font-semibold text-muted-foreground';
+
+  return createPortal(
+    <div
+      className="overlay-scrim fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4 sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="glass-panel-strong relative my-auto w-full max-w-3xl rounded-2xl p-5 sm:p-6"
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          className="modal-close-btn absolute right-4 top-4 h-8 w-8"
+          aria-label="Close modal"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
+        {isSuccess ? (
+          <div className="space-y-3 py-10 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-success/15 text-success">
+              <CheckCircle2 className="h-7 w-7" />
             </div>
-          ) : (
-            <div>
-              {/* Header */}
-              <div className="flex items-center space-x-3 mb-5">
-                <div className="w-10 h-10 rounded-2xl bg-orange-100 text-[#FF6600] dark:bg-orange-950/60 flex items-center justify-center shadow-inner">
-                  <Sparkles className="w-5 h-5" />
+            <h3 className="font-display text-xl font-bold text-card-foreground">
+              Contribution Submitted
+            </h3>
+            <p className="mx-auto max-w-sm text-sm text-muted-foreground">
+              Thanks, <span className="font-semibold text-primary">{contributorName}</span>. Your note will go live after quick verification.
+            </p>
+          </div>
+        ) : (
+          <div>
+            {/* Compact Header + Inline Mode Toggle */}
+            <div className="mb-5 flex flex-col gap-3 border-b border-border/40 pb-4 pr-10 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/14 text-primary">
+                  <Sparkles className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-extrabold text-gray-900 dark:text-white">
-                    Contribute Study Material
+                  <h3 className="font-display text-base font-bold text-card-foreground sm:text-lg">
+                    Contribute Notes
                   </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Share handnotes, midterm/final solves, or CT solutions with fellow UIUians
+                  <p className="text-xs text-muted-foreground">
+                    Share handnotes, exam solves, or CTs
                   </p>
                 </div>
               </div>
 
-              {/* Submission Mode Tabs */}
-              <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 dark:bg-zinc-800/70 rounded-2xl mb-5">
+              <div className="glass-pill inline-grid grid-cols-2 gap-1 self-start rounded-lg p-1 sm:self-auto">
                 <button
                   type="button"
                   onClick={() => {
                     setSubmissionType('link');
                     setErrorMessage(null);
                   }}
-                  className={`flex items-center justify-center space-x-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={cn(
+                    'flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
                     submissionType === 'link'
-                      ? 'bg-white dark:bg-zinc-900 text-[#FF6600] shadow-sm'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                  }`}
+                      ? 'btn-radial-secondary text-secondary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
                 >
-                  <LinkIcon className="w-4 h-4" />
-                  <span>Google Drive / Public Link</span>
+                  <LinkIcon className="h-3.5 w-3.5" />
+                  <span>Drive Link</span>
                 </button>
 
                 <button
@@ -298,313 +308,278 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
                     setSubmissionType('file');
                     setErrorMessage(null);
                   }}
-                  className={`flex items-center justify-center space-x-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={cn(
+                    'flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
                     submissionType === 'file'
-                      ? 'bg-white dark:bg-zinc-900 text-[#FF6600] shadow-sm'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                  }`}
+                      ? 'btn-radial-secondary text-secondary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
                 >
-                  <UploadCloud className="w-4 h-4" />
-                  <span>Direct File Upload (PDF)</span>
+                  <UploadCloud className="h-3.5 w-3.5" />
+                  <span>Upload PDF</span>
                 </button>
               </div>
-
-              {/* Submission notice */}
-              {submissionType === 'link' ? (
-                <div className="flex items-start space-x-2.5 p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs mb-5">
-                  <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                  <span>
-                    Paste a viewable link (e.g. Google Drive, OneDrive). Please ensure link sharing is set to: <strong>&quot;Anyone with the link can view&quot;</strong>.
-                  </span>
-                </div>
-              ) : (
-                <div className="flex items-start space-x-2.5 p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/40 text-blue-800 dark:text-blue-300 text-xs mb-5">
-                  <Info className="w-4 h-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
-                  <span>
-                    Upload clean PDF or documents up to 50 MB. For larger files (up to 15 GB), please choose the <strong>Google Drive / Public Link</strong> option.
-                  </span>
-                </div>
-              )}
+            </div>
 
             {errorMessage && (
-              <div className="mb-4 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-xs flex items-center space-x-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+              <div className="mb-4 flex items-center gap-2 rounded-lg border border-error/30 bg-error/12 px-3 py-2 text-xs font-medium text-error">
+                <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{errorMessage}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              
-              {/* Contributor Profile Section */}
-              <div className="bg-gray-50 dark:bg-zinc-900/60 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800 space-y-3">
-                <div className="flex items-center space-x-1.5 text-xs font-bold text-gray-700 dark:text-gray-300">
-                  <User className="w-3.5 h-3.5 text-[#FF6600]" />
-                  <span>Contributor Credit Information</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                      Your Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Sadia Islam / Tanvir Ahmed"
-                      value={contributorName}
-                      onChange={(e) => setContributorName(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                    />
+            <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Wide 2-Column Minimal Layout */}
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
+                {/* Left Column: Material Details */}
+                <div className="space-y-3.5">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Material
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                      Department *
-                    </label>
+                    <label className={labelClass}>Course *</label>
                     <select
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
+                      value={selectedCourseId}
+                      onChange={(e) => setSelectedCourseId(e.target.value)}
+                      className={inputClass}
                     >
-                      {activeDepartments.map((d) => (
-                        <option key={d.code} value={d.code}>
-                          {d.name} ({d.code})
+                      {availableCourses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.code} — {c.title}
                         </option>
                       ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                      Batch (e.g. 231)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 231"
-                      value={batch}
-                      onChange={(e) => setBatch(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                      Profile Platform
-                    </label>
-                    <select
-                      value={socialType}
-                      onChange={(e) => setSocialType(e.target.value as any)}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                    >
-                      <option value="facebook">Facebook</option>
-                      <option value="linkedin">LinkedIn</option>
-                      <option value="github">GitHub</option>
-                      <option value="email">Email</option>
+                      <option value="other">+ Other course</option>
                     </select>
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                      Profile Link (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="https://facebook.com/username"
-                      value={profileUrl}
-                      onChange={(e) => setProfileUrl(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Course and Resource Details */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Select Course *
-                  </label>
-                  <select
-                    value={selectedCourseId}
-                    onChange={(e) => setSelectedCourseId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                  >
-                    {availableCourses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} — {c.title}
-                      </option>
-                    ))}
-                    <option value="other">+ Other (Not in list)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Material Type *
-                  </label>
-                  <select
-                    value={resourceType}
-                    onChange={(e) => setResourceType(e.target.value as ResourceType)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                  >
-                    <option value="handnote">Lecture Handnotes</option>
-                    <option value="question_mid">Mid Term Question / Solve</option>
-                    <option value="question_final">Final Exam Question / Solve</option>
-                    <option value="ct">Class Test (CT) Question / Solve</option>
-                    <option value="assignment">Assignment Solution / Project</option>
-                    <option value="lab_report">Lab Report / Lab Assignment</option>
-                    <option value="cheatsheet">Cheat Sheet / Formula</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* If "Other" course is selected */}
-              {selectedCourseId === 'other' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-orange-50/50 dark:bg-orange-950/20 rounded-2xl border border-orange-200/60 dark:border-orange-900/40">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                      Course Code *
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. CSE 1115"
-                      value={customCourseCode}
-                      onChange={(e) => setCustomCourseCode(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                      Course Title *
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Object Oriented Programming"
-                      value={customCourseTitle}
-                      onChange={(e) => setCustomCourseTitle(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Trimester */}
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  Trimester
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Fall 2024, Summer 2024"
-                  value={trimesterCode}
-                  onChange={(e) => setTrimesterCode(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                />
-              </div>
-
-              {/* Submission Input (Link or Direct File) */}
-              {submissionType === 'link' ? (
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Google Drive or Public URL *
-                  </label>
-                  <div className="relative">
-                    <LinkIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="url"
-                      required
-                      placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
-                      value={driveLink}
-                      onChange={(e) => setDriveLink(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Upload File (PDF / Doc / Image) *
-                  </label>
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                    className="hidden"
-                    onChange={handleFileChange}
-                  />
-
-                  {selectedFile ? (
-                    <div className="flex items-center justify-between p-3.5 rounded-2xl bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/60">
-                      <div className="flex items-center space-x-3 truncate">
-                        <div className="w-9 h-9 rounded-xl bg-[#FF6600] text-white flex items-center justify-center shrink-0">
-                          <FileCheck className="w-5 h-5" />
-                        </div>
-                        <div className="truncate text-left">
-                          <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                            {selectedFile.name}
-                          </div>
-                          <div className="text-[10px] text-gray-500">
-                            {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                          </div>
-                        </div>
+                  {selectedCourseId === 'other' && (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className={labelClass}>Code *</label>
+                        <input
+                          type="text"
+                          placeholder="CSE 1115"
+                          value={customCourseCode}
+                          onChange={(e) => setCustomCourseCode(e.target.value)}
+                          className={inputClass}
+                        />
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFile(null)}
-                        className="p-1 text-gray-400 hover:text-rose-500 transition-colors"
+                      <div>
+                        <label className={labelClass}>Title *</label>
+                        <input
+                          type="text"
+                          placeholder="OOP"
+                          value={customCourseTitle}
+                          onChange={(e) => setCustomCourseTitle(e.target.value)}
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className={labelClass}>Type *</label>
+                      <select
+                        value={resourceType}
+                        onChange={(e) => setResourceType(e.target.value as ResourceType)}
+                        className={inputClass}
                       >
-                        <X className="w-4 h-4" />
-                      </button>
+                        <option value="handnote">Handnotes</option>
+                        <option value="question_mid">Mid Ques / Solve</option>
+                        <option value="question_final">Final Ques / Solve</option>
+                        <option value="ct">CT Ques / Solve</option>
+                        <option value="assignment">Assignment</option>
+                        <option value="lab_report">Lab Report</option>
+                        <option value="cheatsheet">Cheat Sheet</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className={labelClass}>Trimester</label>
+                      <input
+                        type="text"
+                        placeholder="Fall 2024"
+                        value={trimesterCode}
+                        onChange={(e) => setTrimesterCode(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  {submissionType === 'link' ? (
+                    <div>
+                      <label className={labelClass}>Drive / Public Link *</label>
+                      <div className="relative">
+                        <LinkIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                          type="url"
+                          required
+                          placeholder="https://drive.google.com/file/d/..."
+                          value={driveLink}
+                          onChange={(e) => setDriveLink(e.target.value)}
+                          className="glass-input w-full rounded-lg py-2 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground/75 transition-colors focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                        />
+                      </div>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Set access to &quot;Anyone with the link can view&quot;.
+                      </p>
                     </div>
                   ) : (
-                    <div
-                      onDragEnter={handleDrag}
-                      onDragLeave={handleDrag}
-                      onDragOver={handleDrag}
-                      onDrop={handleDrop}
-                      onClick={() => fileInputRef.current?.click()}
-                      className={`cursor-pointer border-2 border-dashed rounded-2xl p-6 text-center transition-all ${
-                        dragActive
-                          ? 'border-[#FF6600] bg-orange-50/50 dark:bg-orange-950/20'
-                          : 'border-gray-300 dark:border-zinc-700 hover:border-[#FF6600] bg-gray-50 dark:bg-zinc-800/40'
-                      }`}
-                    >
-                      <UploadCloud className="w-8 h-8 text-[#FF6600] mx-auto mb-2 opacity-80" />
-                      <p className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                        Click to browse or drag & drop file here
-                      </p>
-                      <p className="text-[10px] text-gray-400 mt-1">
-                        PDF or Image files up to 50 MB (For larger files, use Google Drive Link)
-                      </p>
+                    <div>
+                      <label className={labelClass}>File (PDF / Doc / Image) *</label>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                        className="hidden"
+                        onChange={handleFileChange}
+                      />
+                      {selectedFile ? (
+                        <div className="glass-pill flex items-center justify-between rounded-lg p-2.5">
+                          <div className="flex items-center gap-2.5 truncate">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/14 text-primary">
+                              <FileCheck className="h-4 w-4" />
+                            </div>
+                            <div className="truncate">
+                              <div className="truncate text-xs font-semibold text-foreground">
+                                {selectedFile.name}
+                              </div>
+                              <div className="font-mono text-[10px] text-muted-foreground">
+                                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedFile(null)}
+                            className="modal-close-btn h-7 w-7 shrink-0"
+                            aria-label="Remove selected file"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          onDragEnter={handleDrag}
+                          onDragLeave={handleDrag}
+                          onDragOver={handleDrag}
+                          onDrop={handleDrop}
+                          onClick={() => fileInputRef.current?.click()}
+                          className={cn(
+                            'cursor-pointer rounded-xl border border-dashed px-4 py-4 text-center transition-colors',
+                            dragActive
+                              ? 'border-primary bg-primary/10'
+                              : 'border-border/80 bg-background/40 hover:border-primary/60'
+                          )}
+                        >
+                          <UploadCloud className="mx-auto mb-1.5 h-6 w-6 text-primary" />
+                          <p className="text-xs font-semibold text-foreground">
+                            Click or drop file here
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-muted-foreground">
+                            Max 50 MB
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
-              )}
 
-              {/* Remarks / Notes */}
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  Additional Notes (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Course instructor was Prof. ABC, includes questions 1-4 solution"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:border-[#FF6600]"
-                />
+                {/* Right Column: Contributor Credit */}
+                <div className="space-y-3.5 md:border-l md:border-border/40 md:pl-6">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Your Credit
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Full Name *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Your name"
+                      value={contributorName}
+                      onChange={(e) => setContributorName(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="col-span-2">
+                      <label className={labelClass}>Department *</label>
+                      <select
+                        value={department}
+                        onChange={(e) => setDepartment(e.target.value)}
+                        className={inputClass}
+                      >
+                        {activeDepartments.map((d) => (
+                          <option key={d.code} value={d.code}>
+                            {d.shortName} ({d.code})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className={labelClass}>Batch</label>
+                      <input
+                        type="text"
+                        placeholder="231"
+                        value={batch}
+                        onChange={(e) => setBatch(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label className={labelClass}>Social</label>
+                      <select
+                        value={socialType}
+                        onChange={(e) => setSocialType(e.target.value as any)}
+                        className={inputClass}
+                      >
+                        <option value="facebook">Facebook</option>
+                        <option value="linkedin">LinkedIn</option>
+                        <option value="github">GitHub</option>
+                        <option value="email">Email</option>
+                      </select>
+                    </div>
+
+                    <div className="col-span-2">
+                      <label className={labelClass}>Profile URL (optional)</label>
+                      <input
+                        type="text"
+                        placeholder="https://..."
+                        value={profileUrl}
+                        onChange={(e) => setProfileUrl(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Notes (optional)</label>
+                    <input
+                      type="text"
+                      placeholder="Instructor, topic, or Q1–Q4 solve..."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
               </div>
 
-              {/* Submit Buttons */}
-              <div className="pt-2 flex items-center justify-end space-x-2">
+              {/* Footer Actions */}
+              <div className="flex items-center justify-end gap-2.5 border-t border-border/40 pt-4">
                 <button
                   type="button"
                   onClick={onClose}
                   disabled={isSubmitting}
-                  className="px-4 py-2 text-xs font-semibold text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer"
+                  className="glass-pill cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -612,27 +587,26 @@ export const ContributeModal: React.FC<ContributeModalProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex items-center space-x-2 px-6 py-2.5 rounded-xl bg-[#FF6600] hover:bg-orange-600 text-white text-xs font-bold shadow-md shadow-orange-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                  className="btn-radial-primary inline-flex cursor-pointer items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Uploading & Submitting...</span>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Submitting...</span>
                     </>
                   ) : (
                     <>
-                      <Send className="w-4 h-4" />
-                      <span>Submit Contribution</span>
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Submit</span>
                     </>
                   )}
                 </button>
               </div>
-
             </form>
           </div>
         )}
-        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

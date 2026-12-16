@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark } from 'lucide-react';
+import { Bookmark, FileText, ArrowUpRight } from 'lucide-react';
 import { Course } from '../types';
 import { useData } from '../context/DataContext';
 import { getLatestTrimesterForCourse } from '../utils/trimesterHelper';
+import { cn, normalizeCourseColor } from '@/lib/utils';
 
 interface CourseCardProps {
   course: Course;
@@ -22,54 +23,62 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course }) => {
     togglePinCourse(course.id);
   };
 
-  // Ensure course has a vibrant fallback color if none provided
-  const cardColor = course.color || '#FF6600';
+  const accentColor = normalizeCourseColor(course.color);
 
   return (
     <Link
       to={`/course/${course.id}`}
-      style={{ borderBottom: `5px solid ${cardColor}` }}
-      className="group relative flex flex-col justify-between bg-white dark:bg-[#1E1E1E] border border-gray-200/80 dark:border-zinc-800/80 rounded-2xl p-6 shadow-sm hover:shadow-lg transition-all duration-200 hover:-translate-y-1"
+      className="glass-card glass-card-hover group relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 sm:p-5"
     >
-      <div>
-        {/* Top Header: Code & Pin Button */}
-        <div className="flex items-center justify-between mb-2">
-          <span 
-            style={{ color: cardColor }} 
-            className="text-sm font-extrabold tracking-wider uppercase"
-          >
+      {/* Subtle radial top-left accent whisper */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -left-8 -top-8 h-24 w-24 rounded-full opacity-12 blur-2xl transition-opacity duration-300 group-hover:opacity-25"
+        style={{
+          background: `radial-gradient(circle, ${accentColor} 0%, transparent 70%)`,
+        }}
+      />
+
+      <div className="relative z-10">
+        <div className="mb-3 flex items-start justify-between gap-2.5">
+          <span className="glass-pill inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-bold uppercase tracking-wide text-foreground">
+            <span
+              aria-hidden
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: accentColor }}
+            />
             {course.code}
           </span>
 
           <button
             onClick={handlePinClick}
-            aria-label={isPinned ? 'Unpin course' : 'Pin course'}
-            className={`p-1 rounded-lg transition-colors ${
+            aria-label={isPinned ? 'Remove from Saved' : 'Save course'}
+            aria-pressed={isPinned}
+            title={isPinned ? 'Remove from Saved' : 'Save course'}
+            className={cn(
+              'flex h-8 w-8 items-center justify-center rounded-lg border transition-colors',
               isPinned
-                ? 'text-orange-500 hover:text-orange-600'
-                : 'text-gray-300 dark:text-zinc-600 hover:text-orange-500'
-            }`}
+                ? 'border-primary/35 bg-primary/14 text-primary hover:bg-primary/20'
+                : 'glass-pill text-muted-foreground hover:border-primary/40 hover:text-primary'
+            )}
           >
-            <Bookmark className={`w-4 h-4 ${isPinned ? 'fill-orange-500 text-orange-500' : ''}`} />
+            <Bookmark className={cn('h-4 w-4', isPinned && 'fill-current')} />
           </button>
         </div>
 
-        {/* Course Title */}
-        <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-snug group-hover:text-[#FF6600] transition-colors">
+        <h3 className="font-display text-base font-bold leading-snug tracking-tight text-card-foreground transition-colors group-hover:text-primary sm:text-lg">
           {course.title}
         </h3>
-
-        {/* Subtle Horizontal Divider */}
-        <div className="w-12 h-[2px] bg-gray-200 dark:bg-zinc-700 mt-3 mb-4 rounded-full" />
       </div>
 
-      {/* Clean Bottom Meta */}
-      <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 font-medium pt-1">
-        <span>
-          {latestTrimester ? `Updated Till ${latestTrimester}` : 'No Resources Yet'}
+      <div className="relative z-10 mt-5 flex items-center justify-between border-t border-border/40 pt-3 text-xs text-muted-foreground">
+        <span className="truncate pr-2">
+          {latestTrimester ? `Updated till ${latestTrimester}` : 'No resources yet'}
         </span>
-        <span className="text-[11px] text-gray-400 dark:text-zinc-500">
-          {courseResources.length} {courseResources.length === 1 ? 'Resource' : 'Resources'}
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-foreground/[0.06] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-foreground dark:bg-white/[0.08]">
+          <FileText className="h-3 w-3 text-muted-foreground" />
+          <span>{courseResources.length}</span>
+          <ArrowUpRight className="h-3 w-3 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
         </span>
       </div>
     </Link>

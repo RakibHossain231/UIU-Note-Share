@@ -1,25 +1,32 @@
-import React, { useState, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { 
-  ArrowLeft, 
-  Bookmark, 
-  Download, 
-  ChevronDown, 
+import React, { useState, useMemo, useCallback } from 'react';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  Download,
   ArrowUpDown,
-  Sparkles,
-  Award
+  Calendar,
+  CheckCircle2,
+  HelpCircle,
+  FlaskConical,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
+import { useSidebar } from '../context/SidebarContext';
+import { useNavigationTrail } from '../context/NavigationContext';
 import { ResourceItem } from '../types';
 import { CategoryScrollIcon } from '../components/CategoryScrollIcon';
 import { PdfModalViewer } from '../components/PdfModalViewer';
 import { BulkDownloadModal } from '../components/BulkDownloadModal';
 import { EmptyState } from '../components/EmptyState';
 import { RequestNoteModal } from '../components/RequestNoteModal';
+import { PageSearchInput } from '../components/PageSearchInput';
+import { StickyToolbar } from '../components/StickyToolbar';
 import { ZipDownloadService, DownloadProgress } from '../services/zipDownloadService';
 import { formatTrimesterCode, getLatestTrimesterForCourse, getTrimesterScore, detectNoteScope } from '../utils/trimesterHelper';
+import { cn, normalizeCourseColor } from '@/lib/utils';
 
-type CategoryKey = 
+type CategoryKey =
   | 'handnote'
   | 'mid'
   | 'final'
@@ -59,7 +66,6 @@ export const isQuestionItem = (item: ResourceItem): boolean => {
 };
 
 export const getCategoryForItem = (r: ResourceItem): CategoryKey => {
-  // 1. Strict primary matching based on explicit type (Exclusive: a resource belongs to only 1 category)
   if (r.type === 'lab_report') return 'lab_report';
   if (r.type === 'cheatsheet') return 'cheatsheet';
   if (r.type === 'handnote') return 'handnote';
@@ -68,7 +74,6 @@ export const getCategoryForItem = (r: ResourceItem): CategoryKey => {
   if (r.type === 'mid' || r.type === 'question_mid' || r.type === 'mid_question' || r.type === 'mid_solve') return 'mid';
   if (r.type === 'final' || r.type === 'question_final' || r.type === 'final_question' || r.type === 'final_solve') return 'final';
 
-  // 2. Fallbacks for legacy/untyped items
   if (r.ctNumber !== undefined && r.ctNumber !== null) return 'ct';
   if (r.assignmentNumber !== undefined && r.assignmentNumber !== null) return 'assignment';
   if (r.term === 'mid') return 'mid';
@@ -88,16 +93,53 @@ export const getCategoryForItem = (r: ResourceItem): CategoryKey => {
 export const CourseDetailPage: React.FC = () => {
   const { courseId } = useParams<{ courseId: string }>();
   const { courses, resources, pinnedCourseIds, togglePinCourse } = useData();
+  const { isCollapsed } = useSidebar();
+  const { setNestedNodes, navigateBackOrTo } = useNavigationTrail();
 
-  // Selected Category (null = Level 1 Category Hub, string = Level 2 Trimester Grid)
-  const [selectedCategory, setSelectedCategory] = useState<CategoryKey | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const catParam = searchParams.get('cat');
+  const selectedCategory: CategoryKey | null =
+    catParam && CATEGORY_ORDER.includes(catParam as CategoryKey)
+      ? (catParam as CategoryKey)
+      : null;
+  const subFilter = selectedCategory ? searchParams.get('filter') || 'all' : 'all';
+
+  const setSelectedCategory = useCallback(
+    (cat: CategoryKey | null) => {
+      if (cat === selectedCategory) return;
+      if (cat) {
+        setSearchParams({ cat });
+      } else {
+        setSearchParams({});
+      }
+    },
+    [selectedCategory, setSearchParams]
+  );
+
+  const setSubFilter = useCallback(
+    (filter: string) => {
+      if (!selectedCategory || filter === subFilter) return;
+      if (filter === 'all') {
+        setSearchParams({ cat: selectedCategory });
+      } else {
+        setSearchParams({ cat: selectedCategory, filter });
+      }
+    },
+    [selectedCategory, subFilter, setSearchParams]
+  );
+
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [subFilter, setSubFilter] = useState<string>('all');
+  const [resourceQuery, setResourceQuery] = useState<string>('');
 
-  // Modals state (Multi-tab, Split View & Minimize support)
   const [previewTabs, setPreviewTabs] = useState<ResourceItem[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [isViewerMinimized, setIsViewerMinimized] = useState<boolean>(false);
+
+  React.useEffect(() => {
+    setPreviewTabs([]);
+    setActiveTabId(null);
+    setIsViewerMinimized(false);
+  }, [courseId]);
 
   const handleOpenPreview = (item: ResourceItem) => {
     setPreviewTabs(prev => {
@@ -129,55 +171,119 @@ export const CourseDetailPage: React.FC = () => {
   };
 
   const handleAddTabRequest = (currentActiveItem: ResourceItem) => {
-    // 1. Minimize viewer so background page is visible
     setIsViewerMinimized(true);
-
-    // 2. Smoothly scroll to the active note on page so user can easily pick solve or related note
     setTimeout(() => {
       const cardEl = document.getElementById(`resource-item-${currentActiveItem.id}`);
       if (cardEl) {
         cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        cardEl.classList.add('ring-4', 'ring-[#FF6600]', 'scale-[1.02]');
+        cardEl.classList.add('ring-2', 'ring-primary', 'scale-[1.02]');
         setTimeout(() => {
-          cardEl.classList.remove('ring-4', 'ring-[#FF6600]', 'scale-[1.02]');
+          cardEl.classList.remove('ring-2', 'ring-primary', 'scale-[1.02]');
         }, 2500);
       }
     }, 150);
   };
+
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null);
 
-  // Scroll to top and reset sub-filter whenever category view changes (level 1 <-> level 2)
   React.useEffect(() => {
-    setSubFilter('all');
+    setResourceQuery('');
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (document.documentElement) document.documentElement.scrollTop = 0;
     if (document.body) document.body.scrollTop = 0;
   }, [selectedCategory]);
 
-  // Find course
+  // Esc steps back one level at a time inside the course when no overlay is open
+  React.useEffect(() => {
+    if (!selectedCategory) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (requestModalOpen || bulkModalOpen || (previewTabs.length > 0 && !isViewerMinimized)) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const basePath = `/course/${encodeURIComponent(courseId || '')}`;
+      if (subFilter !== 'all') {
+        navigateBackOrTo(`${basePath}?cat=${encodeURIComponent(selectedCategory)}`);
+      } else {
+        navigateBackOrTo(basePath);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [
+    courseId,
+    selectedCategory,
+    subFilter,
+    navigateBackOrTo,
+    requestModalOpen,
+    bulkModalOpen,
+    previewTabs.length,
+    isViewerMinimized,
+  ]);
+
+  // Sync nested category & sub-filter depth into the global PageRouteMap
+  React.useEffect(() => {
+    if (!selectedCategory) {
+      setNestedNodes([]);
+      return;
+    }
+    const labels: Record<CategoryKey, string> = {
+      handnote: 'Handwritten Notes',
+      mid: 'Mid Questions & Solves',
+      final: 'Final Questions & Solves',
+      ct: 'CT Questions & Solves',
+      assignment: 'Assignments & Solves',
+      lab_report: 'Lab Reports',
+      cheatsheet: 'Cheat Sheets',
+    };
+    const subLabels: Record<string, string> = {
+      question: 'Questions',
+      solve: 'Solves',
+      mid: 'Mid Term',
+      final: 'Final Term',
+      topicwise: 'Topicwise',
+      full: 'Full Syllabus',
+    };
+
+    const basePath = `/course/${encodeURIComponent(courseId || '')}`;
+    const nodes: Array<{ label: string; to?: string; onClick?: () => void }> = [
+      {
+        label: labels[selectedCategory],
+        to: subFilter !== 'all' ? `${basePath}?cat=${encodeURIComponent(selectedCategory)}` : undefined,
+      },
+    ];
+
+    if (subFilter !== 'all') {
+      nodes.push({
+        label: subLabels[subFilter] || subFilter.toUpperCase(),
+      });
+    }
+
+    setNestedNodes(nodes, () => {
+      navigateBackOrTo(basePath);
+    });
+    return () => setNestedNodes([]);
+  }, [courseId, selectedCategory, subFilter, setNestedNodes, navigateBackOrTo]);
+
   const course = courses.find(
     c => c.id === courseId || c.code.toLowerCase().replace(/[\s-]/g, '') === (courseId || '').toLowerCase().replace(/[\s-]/g, '')
   );
 
   const isPinned = course ? pinnedCourseIds.includes(course.id) : false;
-  const cardColor = course?.color || '#FF6600';
+  const accentColor = normalizeCourseColor(course?.color);
 
-  // Filter resources for this course
   const courseResources = useMemo(() => {
     if (!course) return [];
     return resources.filter(r => r.courseId === course.id);
   }, [course, resources]);
 
-  // Latest updated trimester across all categories for this course
   const latestTrimester = useMemo(() => {
     return getLatestTrimesterForCourse(courseResources);
   }, [courseResources]);
 
-  // Unified 5 Primary Categories (+ Cheat Sheets if available)
   const categoryData = useMemo(() => {
-    // Categorize each item strictly and mutually exclusively
     const handnotes = courseResources.filter(r => getCategoryForItem(r) === 'handnote');
     const midItems = courseResources.filter(r => getCategoryForItem(r) === 'mid');
     const finalItems = courseResources.filter(r => getCategoryForItem(r) === 'final');
@@ -253,12 +359,38 @@ export const CourseDetailPage: React.FC = () => {
     };
   }, [courseResources]);
 
-  // Visible categories in Level 1 (only categories that have at least 1 resource: count > 0)
   const visibleCategories = useMemo(() => {
     return CATEGORY_ORDER.filter(key => categoryData[key].count > 0);
   }, [categoryData]);
 
-  // Selected category items with sub-filter and sorting
+  const subFilterOptions = useMemo(() => {
+    if (!selectedCategory) return [];
+    const cat = categoryData[selectedCategory];
+    if (cat.items.length === 0) return [];
+
+    const options: { key: string; label: string; count: number }[] = [
+      { key: 'all', label: 'All', count: cat.items.length }
+    ];
+
+    if (selectedCategory === 'handnote') {
+      const scopes: Array<{ key: string; label: string }> = [
+        { key: 'mid', label: 'Mid Term' },
+        { key: 'final', label: 'Final Term' },
+        { key: 'topicwise', label: 'Topicwise' },
+        { key: 'full', label: 'Full Syllabus' },
+      ];
+      scopes.forEach(s => {
+        const count = cat.items.filter(item => detectNoteScope(item) === s.key).length;
+        if (count > 0) options.push({ key: s.key, label: s.label, count });
+      });
+    } else if (selectedCategory === 'mid' || selectedCategory === 'final' || selectedCategory === 'ct' || selectedCategory === 'assignment') {
+      if (cat.questionCount > 0) options.push({ key: 'question', label: 'Questions', count: cat.questionCount });
+      if (cat.solutionCount > 0) options.push({ key: 'solve', label: 'Solves', count: cat.solutionCount });
+    }
+
+    return options.length > 2 ? options : [];
+  }, [selectedCategory, categoryData]);
+
   const activeItems = useMemo(() => {
     if (!selectedCategory) return [];
     let rawItems = [...categoryData[selectedCategory].items];
@@ -272,17 +404,27 @@ export const CourseDetailPage: React.FC = () => {
         rawItems = rawItems.filter(item => isSolutionItem(item));
       } else if (subFilter.startsWith('ct')) {
         const num = parseInt(subFilter.replace('ct', ''), 10);
-        rawItems = rawItems.filter(item => 
-          item.ctNumber === num || 
+        rawItems = rawItems.filter(item =>
+          item.ctNumber === num ||
           new RegExp(`\\bct\\s*${num}\\b|\\bct-${num}\\b`, 'i').test(item.title || '')
         );
       } else if (subFilter.startsWith('a')) {
         const num = parseInt(subFilter.replace('a', ''), 10);
-        rawItems = rawItems.filter(item => 
-          item.assignmentNumber === num || 
+        rawItems = rawItems.filter(item =>
+          item.assignmentNumber === num ||
           new RegExp(`\\bassign(ment)?\\s*${num}\\b|\\ba${num}\\b`, 'i').test(item.title || '')
         );
       }
+    }
+
+    if (resourceQuery.trim()) {
+      const q = resourceQuery.trim().toLowerCase();
+      rawItems = rawItems.filter(item =>
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.trimesterCode || '').toLowerCase().includes(q) ||
+        (item.description || '').toLowerCase().includes(q) ||
+        (item.contributor?.name || '').toLowerCase().includes(q)
+      );
     }
 
     return rawItems.sort((a, b) => {
@@ -293,22 +435,21 @@ export const CourseDetailPage: React.FC = () => {
       }
       return (b.uploadDate || '').localeCompare(a.uploadDate || '');
     });
-  }, [selectedCategory, categoryData, subFilter, sortOrder]);
+  }, [selectedCategory, categoryData, subFilter, sortOrder, resourceQuery]);
 
   if (!course) {
     return (
-      <div className="py-20 text-center space-y-4">
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Course Not Found</h2>
-        <p className="text-gray-500">The requested course could not be located in our repository.</p>
-        <Link to="/" className="inline-flex items-center space-x-2 text-[#FF6600] font-semibold">
-          <ArrowLeft className="w-4 h-4" />
+      <div className="glass-panel mx-auto my-12 max-w-md space-y-4 rounded-3xl p-10 text-center">
+        <h2 className="font-display text-2xl font-bold text-foreground">Course Not Found</h2>
+        <p className="text-sm text-muted-foreground">The requested course could not be located in our repository.</p>
+        <Link to="/" className="btn-radial-primary inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold">
+          <ArrowLeft className="h-4 w-4" />
           <span>Back to All Courses</span>
         </Link>
       </div>
     );
   }
 
-  // Handle Bulk ZIP Download
   const handleDownloadZip = async () => {
     if (activeItems.length === 0) return;
     setBulkModalOpen(true);
@@ -333,194 +474,199 @@ export const CourseDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 pb-24 relative min-h-[80vh]">
-      
-      {/* Single Unified Immediate Back Button */}
-      <div className="flex items-center justify-between">
-        {selectedCategory ? (
-          <button
-            onClick={() => setSelectedCategory(null)}
-            className="inline-flex items-center space-x-2 text-xs sm:text-sm font-semibold text-gray-500 hover:text-[#FF6600] transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Categories</span>
-          </button>
-        ) : (
-          <Link
-            to="/"
-            className="inline-flex items-center space-x-2 text-xs sm:text-sm font-semibold text-gray-500 hover:text-[#FF6600] transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to All Courses</span>
-          </Link>
-        )}
+    <div className="relative min-h-[80vh] space-y-6 pb-24">
+      {/* Compact Course Header Banner (with inline Save button) */}
+      <div className="glass-elevated flex flex-col justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="glass-pill inline-flex items-center gap-1.5 rounded-lg px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wide text-foreground">
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accentColor }} />
+              {course.code}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {latestTrimester ? `Updated till ${latestTrimester}` : 'No resources yet'}
+            </span>
+            <span aria-hidden className="text-muted-foreground">·</span>
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {courseResources.length} {courseResources.length === 1 ? 'file' : 'files'}
+            </span>
+          </div>
+
+          <h1 className="font-display text-xl font-bold leading-tight text-foreground sm:text-2xl">
+            {course.title}
+          </h1>
+          {course.description && (
+            <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {course.description}
+            </p>
+          )}
+        </div>
 
         <button
           onClick={() => togglePinCourse(course.id)}
-          className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors sm:self-center',
             isPinned
-              ? 'bg-orange-500 text-white shadow-sm'
-              : 'bg-white dark:bg-zinc-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-zinc-700'
-          }`}
+              ? 'border-primary/35 bg-primary/14 text-primary hover:bg-primary/20'
+              : 'btn-radial-primary border-transparent'
+          )}
         >
-          <Bookmark className={`w-3.5 h-3.5 ${isPinned ? 'fill-white' : ''}`} />
-          <span>{isPinned ? 'Saved' : 'Pin Course'}</span>
+          <Bookmark className={cn('h-3.5 w-3.5', isPinned && 'fill-current')} />
+          <span>{isPinned ? 'Saved' : 'Save Course'}</span>
         </button>
       </div>
 
-      {/* Course Header Banner (Matches Screenshot 1 & 2) */}
-      <div 
-        style={{ borderBottom: `5px solid ${cardColor}` }}
-        className="bg-white dark:bg-[#1E1E1E] border-t border-l border-r border-gray-200/80 dark:border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-sm"
-      >
-        <div 
-          style={{ color: cardColor }} 
-          className="text-xs sm:text-sm font-extrabold uppercase tracking-wider mb-1"
-        >
-          {course.code}
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white leading-tight">
-          {course.title}
-        </h1>
-        {course.description && (
-          <p className="mt-2 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-            {course.description}
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-3 mt-4 pt-3 border-t border-gray-100 dark:border-zinc-800/80 text-xs text-gray-500 dark:text-gray-400">
-          <span className="font-semibold text-gray-700 dark:text-gray-300">
-            {latestTrimester ? `Updated Till ${latestTrimester}` : 'No Resources Yet'}
-          </span>
-          <span className="w-1 h-1 rounded-full bg-gray-300 dark:bg-zinc-700" />
-          <span>
-            {courseResources.length} {courseResources.length === 1 ? 'Total Resource' : 'Total Resources'}
-          </span>
-        </div>
-      </div>
-
-      {/* ========================================================= */}
-      {/* LEVEL 1: CATEGORY HUB (Matches Screenshot 1)               */}
-      {/* ========================================================= */}
+      {/* LEVEL 1: CATEGORY HUB */}
       {!selectedCategory && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Select Category
             </h2>
-            <span className="text-xs text-gray-400">
-              {courseResources.length} Total Resources
+            <span className="glass-pill rounded-md px-2.5 py-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+              {visibleCategories.length} {visibleCategories.length === 1 ? 'section' : 'sections'}
             </span>
           </div>
 
           {visibleCategories.length === 0 ? (
             <EmptyState
               title="No resources uploaded yet"
-              description="No resources have been added to this course yet. Be the first hero to share handnotes, exam solves, lab reports, or CT questions!"
+              description="No resources have been added to this course yet. Request notes or share your handnotes, exam solves, lab reports, or CT questions."
               onRequestClick={() => setRequestModalOpen(true)}
             />
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
+            <div
+              className={
+                isCollapsed
+                  ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+                  : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'
+              }
+            >
               {visibleCategories.map((key) => {
-              const cat = categoryData[key];
-              return (
-                <button
-                  key={key}
-                  onClick={() => setSelectedCategory(key)}
-                  className="group relative flex flex-col items-center justify-between text-center bg-[#FFF9F5] dark:bg-[#201A16] border border-orange-200/70 dark:border-zinc-800/80 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-xl hover:border-[#FF6600]/60 transition-all duration-200 hover:-translate-y-1 cursor-pointer"
-                >
-                  {/* Top-Right Badge (e.g. MID, FINAL, NOTE, CT, ASSIGN) */}
-                  <span className="absolute top-3.5 right-3.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-[#C2671A] text-white shadow-sm">
-                    {cat.badge}
-                  </span>
+                const cat = categoryData[key];
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setSelectedCategory(key)}
+                    className="glass-card glass-card-hover group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-5 text-left"
+                  >
+                    <div className="mb-4 flex items-start justify-between gap-3">
+                      <CategoryScrollIcon type={cat.iconType} className="h-11 w-11" />
+                      <span className="glass-pill rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground">
+                        {cat.badge}
+                      </span>
+                    </div>
 
-                  {/* Center Themed Scroll/Document Illustration */}
-                  <div className="my-4 transform group-hover:scale-105 transition-transform">
-                    <CategoryScrollIcon
-                      type={cat.iconType}
-                      color="#C2671A"
-                      className="w-20 h-20 sm:w-24 sm:h-24"
-                    />
-                  </div>
-
-                  {/* Bottom Title & Total Count (User Request: "total count ta raikho") */}
-                  <div className="w-full pt-2 border-t border-orange-200/50 dark:border-zinc-800/80">
-                    <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white leading-snug">
-                      {cat.title}
-                    </h3>
-                    <p className="mt-1 text-xs font-semibold text-[#C2671A] dark:text-orange-400">
-                      {cat.count > 0 ? `${cat.count} ${cat.count === 1 ? 'Item' : 'Items'} Available` : '0 Available (Request)'}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+                    <div>
+                      <h3 className="font-display text-base font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
+                        {cat.title}
+                      </h3>
+                      <div className="mt-3.5 flex items-center justify-between border-t border-border/40 pt-3 text-xs">
+                        <span className="font-mono font-semibold text-muted-foreground tabular-nums">
+                          {cat.count} {cat.count === 1 ? 'item' : 'items'} available
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* LEVEL 2: TRIMESTER GRID (Matches Screenshot 2)             */}
-      {/* ========================================================= */}
+      {/* LEVEL 2: RESOURCE GRID */}
       {selectedCategory && (
-        <div className="space-y-6">
-          
-          {/* Breadcrumb / Subheader (Screenshot 2) */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-gray-200 dark:border-zinc-800">
-            
-            <div className="flex items-center space-x-2">
-              <span 
-                style={{ backgroundColor: cardColor }} 
-                className="w-2.5 h-2.5 rounded-full inline-block"
-              />
-              <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
-                {categoryData[selectedCategory].title}
-              </h2>
-              <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#FF6600]">
-                {activeItems.length}
-              </span>
+        <div className="space-y-5">
+          {/* Sticky Category Toolbar + Sub-Filters */}
+          <StickyToolbar className="space-y-3 p-3.5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5">
+                <span
+                  style={{ backgroundColor: accentColor }}
+                  className="inline-block h-2.5 w-2.5 rounded-full"
+                />
+                <h2 className="font-display text-base font-bold text-foreground sm:text-lg">
+                  {categoryData[selectedCategory].title}
+                </h2>
+                <span className="glass-pill rounded-md px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
+                  {activeItems.length}
+                </span>
+              </div>
+
+              <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:max-w-md">
+                <PageSearchInput
+                  value={resourceQuery}
+                  onChange={setResourceQuery}
+                  placeholder="Filter notes, trimester, contributor..."
+                  ariaLabel="Filter resources"
+                  className="min-w-[180px] flex-1"
+                />
+                <button
+                  onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
+                  className="glass-pill inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>{sortOrder === 'newest' ? 'Newest' : 'Oldest'}</span>
+                </button>
+              </div>
             </div>
 
-            {/* Sort Dropdown */}
-            <div className="flex items-center space-x-2">
-              <button
-                onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
-                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-300 hover:border-[#FF6600] transition-colors"
-              >
-                <ArrowUpDown className="w-3.5 h-3.5 text-gray-400" />
-                <span>{sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}</span>
-              </button>
-            </div>
+            {subFilterOptions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/35 pt-2.5">
+                {subFilterOptions.map((opt) => {
+                  const isActive = subFilter === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      onClick={() => setSubFilter(opt.key)}
+                      aria-pressed={isActive}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+                        isActive
+                          ? 'btn-radial-secondary text-secondary-foreground'
+                          : 'glass-pill text-foreground hover:border-primary/40'
+                      )}
+                    >
+                      <span>{opt.label}</span>
+                      <span
+                        className={cn(
+                          'rounded px-1.5 font-mono text-[11px] tabular-nums',
+                          isActive ? 'bg-white/15 text-secondary-foreground' : 'bg-foreground/[0.07] text-muted-foreground dark:bg-white/[0.08]'
+                        )}
+                      >
+                        {opt.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </StickyToolbar>
 
-          </div>
-
-          {/* Sub-Filter Tabs for Categories */}
-          {selectedCategory && categoryData[selectedCategory].items.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
-              <span className="text-xs font-bold text-gray-500 dark:text-gray-400 mr-1">Filter:</span>
-
-              <button
-                onClick={() => setSubFilter('all')}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FF6600] text-white shadow-sm"
-              >
-                All ({categoryData[selectedCategory].items.length})
-              </button>
-            </div>
-          )}
-
-          {/* Grid of Resource Cards */}
           {activeItems.length === 0 ? (
             <EmptyState
               categoryName={categoryData[selectedCategory].title}
               onRequestClick={() => setRequestModalOpen(true)}
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            <div
+              className={
+                isCollapsed
+                  ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+                  : 'grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
+              }
+            >
               {activeItems.map((item) => {
                 const isSol = isSolutionItem(item);
-                const codeBadge = item.trimesterCode 
-                  ? item.trimesterCode 
-                  : (item.type === 'ct' && item.ctNumber ? `CT ${item.ctNumber}` : (item.type === 'assignment' && item.assignmentNumber ? `Assign ${item.assignmentNumber}` : (item.type === 'handnote' ? 'NOTE' : (item.type === 'lab_report' ? 'LAB' : 'PDF'))));
+                const codeBadge = item.trimesterCode
+                  ? item.trimesterCode
+                  : (item.type === 'ct' && item.ctNumber
+                      ? `CT ${item.ctNumber}`
+                      : (item.type === 'assignment' && item.assignmentNumber
+                          ? `Assign ${item.assignmentNumber}`
+                          : (item.type === 'handnote' ? 'NOTE' : (item.type === 'lab_report' ? 'LAB' : 'PDF'))));
                 const readableSemester = item.trimesterCode ? formatTrimesterCode(item.trimesterCode) : '';
                 const scope = detectNoteScope(item);
 
@@ -529,104 +675,98 @@ export const CourseDetailPage: React.FC = () => {
                     key={item.id}
                     id={`resource-item-${item.id}`}
                     onClick={() => handleOpenPreview(item)}
-                    style={{ borderBottom: `4px solid ${cardColor}` }}
-                    className="group relative flex flex-col justify-between text-left bg-white dark:bg-[#1E1E1E] border border-gray-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm hover:shadow-lg transition-all duration-200 hover:-translate-y-1 cursor-pointer"
+                    className="glass-card glass-card-hover group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-4 text-left"
                   >
-                    <div>
-                      {/* Top Row: Trimester Pill + Question/Solution or Scope Badge */}
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#FDF0E7] dark:bg-zinc-800 border border-[#F6D3BC] dark:border-zinc-700 text-[#C2671A] dark:text-orange-400 font-extrabold text-xs tracking-wide shadow-inner">
+                    <div className="relative z-10">
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <span className="glass-pill rounded-md px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
                           {codeBadge}
                         </span>
 
-                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                          {/* CT Number Badge */}
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           {item.type === 'ct' && item.ctNumber && (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800 shadow-sm">
+                            <span className="rounded-md bg-muted/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground">
                               CT {item.ctNumber}
                             </span>
                           )}
-                          
-                          {/* Assignment Number Badge */}
+
                           {item.type === 'assignment' && item.assignmentNumber && (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800 shadow-sm">
-                              ASSIGN {item.assignmentNumber}
+                            <span className="rounded-md bg-muted/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground">
+                              Assign {item.assignmentNumber}
                             </span>
                           )}
 
-                          {/* Handnote Scope Badge */}
                           {selectedCategory === 'handnote' && (
                             <>
                               {scope === 'mid' && (
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800 shadow-sm">
-                                  MID TERM
+                                <span className="rounded-md bg-info/12 px-2 py-0.5 text-[10px] font-semibold text-info">
+                                  Mid Term
                                 </span>
                               )}
                               {scope === 'final' && (
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800 shadow-sm">
-                                  FINAL TERM
+                                <span className="rounded-md bg-muted/80 px-2 py-0.5 text-[10px] font-semibold text-foreground">
+                                  Final Term
                                 </span>
                               )}
                               {scope === 'topicwise' && (
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 shadow-sm">
-                                  TOPICWISE
+                                <span className="rounded-md bg-tertiary/12 px-2 py-0.5 text-[10px] font-semibold text-tertiary">
+                                  Topicwise
                                 </span>
                               )}
                               {scope === 'full' && (
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800 shadow-sm">
-                                  FULL SYLLABUS
+                                <span className="rounded-md bg-primary/12 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                                  Full Syllabus
                                 </span>
                               )}
                             </>
                           )}
 
-                          {/* Question vs Solution Badge (for Mid, Final, CT, Assignment) */}
                           {selectedCategory === 'lab_report' ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-cyan-100 text-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800 shadow-sm flex items-center space-x-1">
-                              <span>🧪 LAB REPORT</span>
+                            <span className="inline-flex items-center gap-1 rounded-md bg-tertiary/12 px-2 py-0.5 text-[10px] font-semibold text-tertiary">
+                              <FlaskConical className="h-3 w-3" />
+                              <span>Lab</span>
                             </span>
                           ) : selectedCategory !== 'handnote' && selectedCategory !== 'cheatsheet' && (
                             isSol ? (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 shadow-sm flex items-center space-x-1">
-                                <span>💡 SOLVE</span>
+                              <span className="inline-flex items-center gap-1 rounded-md bg-success/12 px-2 py-0.5 text-[10px] font-semibold text-success">
+                                <CheckCircle2 className="h-3 w-3" />
+                                <span>Solve</span>
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300 border border-sky-200/60 dark:border-sky-800 shadow-sm flex items-center space-x-1">
-                                <span>❓ QUESTION</span>
+                              <span className="inline-flex items-center gap-1 rounded-md bg-info/12 px-2 py-0.5 text-[10px] font-semibold text-info">
+                                <HelpCircle className="h-3 w-3" />
+                                <span>Question</span>
                               </span>
                             )
                           )}
                         </div>
                       </div>
 
-                      {/* Note Title / Topic Name (Prominent & Clear!) */}
-                      <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white group-hover:text-[#FF6600] transition-colors leading-snug line-clamp-2">
+                      <h4 className="font-display line-clamp-2 text-sm font-bold leading-snug text-card-foreground transition-colors group-hover:text-primary sm:text-base">
                         {item.title || (readableSemester ? `${readableSemester} Note` : 'Resource Item')}
                       </h4>
 
-                      {/* Semester Name & Trimester Tag */}
                       {readableSemester && readableSemester !== 'General' && (
-                        <p className="text-xs font-semibold text-[#C2671A] dark:text-orange-400 mt-1.5 flex items-center space-x-1">
-                          <span>📅 {readableSemester}</span>
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                          <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span>{readableSemester}</span>
                         </p>
                       )}
 
-                      {/* Optional Description */}
                       {item.description && (
-                        <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                           {item.description}
                         </p>
                       )}
                     </div>
 
-                    {/* Card Footer: Contributor Credit & Read Action */}
-                    <div className="mt-4 pt-3 border-t border-gray-100 dark:border-zinc-800/80 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                      <span className="truncate max-w-[130px] font-medium">
+                    <div className="relative z-10 mt-4 flex items-center justify-between border-t border-border/40 pt-3 text-xs text-muted-foreground">
+                      <span className="max-w-[130px] truncate font-medium">
                         {item.contributor ? `By ${item.contributor.name}` : 'UIU Community'}
                       </span>
-                      <span className="text-[11px] font-bold text-[#FF6600] group-hover:translate-x-0.5 transition-transform flex items-center space-x-1">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
                         <span>Read PDF</span>
-                        <span>&rarr;</span>
+                        <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
                       </span>
                     </div>
                   </div>
@@ -635,23 +775,20 @@ export const CourseDetailPage: React.FC = () => {
             </div>
           )}
 
-          {/* Floating "Download all in ZIP File" Button (Screenshot 2) */}
           {activeItems.length > 0 && (
-            <div className="fixed bottom-6 right-6 z-30">
+            <div className={`fixed right-4 z-30 lg:right-6 ${isViewerMinimized && previewTabs.length > 0 ? 'bottom-44 lg:bottom-24' : 'bottom-24 lg:bottom-6'}`}>
               <button
                 onClick={handleDownloadZip}
-                className="flex items-center space-x-2 px-5 py-3 rounded-2xl bg-[#FF6600] hover:bg-orange-600 text-white font-bold text-xs sm:text-sm shadow-xl shadow-orange-500/30 transition-all transform hover:scale-105"
+                className="btn-radial-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold sm:text-sm"
               >
-                <Download className="w-4 h-4" />
-                <span>Download all in ZIP File</span>
+                <Download className="h-4 w-4" />
+                <span>Download all in ZIP</span>
               </button>
             </div>
           )}
-
         </div>
       )}
 
-      {/* PDF Modal Viewer (Multi-Tab, Split View, Minimize) */}
       <PdfModalViewer
         items={previewTabs}
         activeItemId={activeTabId}
@@ -665,21 +802,18 @@ export const CourseDetailPage: React.FC = () => {
         onAddTab={handleAddTabRequest}
       />
 
-      {/* Bulk Download Progress Modal */}
       <BulkDownloadModal
         isOpen={bulkModalOpen}
         progress={downloadProgress}
         onClose={() => setBulkModalOpen(false)}
       />
 
-      {/* Request Note Modal */}
       <RequestNoteModal
         courseCode={course.code}
         courseTitle={course.title}
         isOpen={requestModalOpen}
         onClose={() => setRequestModalOpen(false)}
       />
-
     </div>
   );
 };

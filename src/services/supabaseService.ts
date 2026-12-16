@@ -33,7 +33,7 @@ export const SupabaseService = {
         abbr: row.abbr || undefined,
         department: row.department,
         trimester: Number(row.trimester),
-        color: row.color || '#FF6600',
+        color: row.color || '#BF4A0F',
         description: row.description || undefined,
         credit: Number(row.credit || 3)
       }));

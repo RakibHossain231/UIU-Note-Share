@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
-import { 
-  FileText, 
-  Download, 
-  Eye, 
-  Cloud, 
-  HardDrive, 
-  Calendar, 
-  CheckCircle2, 
-  Sparkles,
-  Loader2
+import {
+  Download,
+  Eye,
+  Cloud,
+  HardDrive,
+  CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import { ResourceItem } from '../types';
 import { ContributorBadge } from './ContributorBadge';
@@ -40,99 +37,78 @@ export const NoteCard: React.FC<NoteCardProps> = ({ item, onPreview }) => {
 
   const getTypeBadgeClass = () => {
     switch (item.type) {
-      case 'handnote': return 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+      case 'handnote': return 'border-primary/30 bg-primary/15 text-primary';
       case 'mid':
-      case 'question_mid': return 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800';
+      case 'question_mid': return 'border-info/30 bg-info/15 text-info';
       case 'final':
-      case 'question_final': return 'bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800';
-      case 'ct': return 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
-      case 'assignment': return 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800';
-      case 'lab_report': return 'bg-cyan-100 dark:bg-cyan-950/60 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800';
-      case 'cheatsheet': return 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800';
-      default: return 'bg-gray-100 dark:bg-zinc-800 text-gray-800 dark:text-gray-300 border-gray-200 dark:border-zinc-700';
+      case 'question_final': return 'border-secondary/30 bg-secondary/15 text-secondary';
+      case 'ct': return 'border-tertiary/30 bg-tertiary/15 text-tertiary';
+      case 'assignment': return 'border-warning/30 bg-warning/15 text-warning';
+      case 'lab_report': return 'border-tertiary/30 bg-tertiary/15 text-tertiary';
+      case 'cheatsheet': return 'border-border/50 bg-muted/60 text-foreground';
+      default: return 'border-border/50 bg-muted/60 text-muted-foreground';
     }
-  };
-
-  const getDirectDownloadUrl = (url: string) => {
-    if (!url) return '';
-    if (url.includes('drive.google.com')) {
-      const matchD = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-      if (matchD && matchD[1]) {
-        return `https://drive.google.com/uc?export=download&id=${matchD[1]}`;
-      }
-      const matchId = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      if (matchId && matchId[1]) {
-        return `https://drive.google.com/uc?export=download&id=${matchId[1]}`;
-      }
-    }
-    return url;
   };
 
   return (
-    <div className="flex flex-col justify-between bg-white dark:bg-[#1C1C1C] border border-gray-200 dark:border-zinc-800/80 rounded-2xl p-5 hover:border-gray-300 dark:hover:border-zinc-700 transition-all shadow-sm hover:shadow-md">
-      
-      {/* Top Header - Click to Open In-App Reader */}
-      <div onClick={() => onPreview(item)} className="cursor-pointer group">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <div className="flex items-center space-x-2">
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getTypeBadgeClass()}`}>
+    <div className="glass-card glass-card-hover flex flex-col justify-between rounded-3xl p-5">
+      {/* Top Header */}
+      <div onClick={() => onPreview(item)} className="group cursor-pointer">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold backdrop-blur-md ${getTypeBadgeClass()}`}>
               {getTypeLabel()}
             </span>
             {item.trimesterCode && (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-[#FF6600] dark:bg-orange-950/40 dark:text-orange-400">
+              <span className="glass-pill rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                 Trim {item.trimesterCode}
               </span>
             )}
             {item.hasSolution && (
-              <span className="flex items-center space-x-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success">
+                <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>Solved</span>
               </span>
             )}
           </div>
 
-          {/* Storage Provider Badge */}
-          <div className="flex items-center space-x-1 text-[11px] text-gray-400">
+          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             {isDrive ? (
-              <span className="flex items-center space-x-1 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-md font-medium">
-                <HardDrive className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-tertiary/15 px-2.5 py-0.5 font-medium text-tertiary">
+                <HardDrive className="h-3 w-3" />
                 <span>Drive</span>
               </span>
             ) : (
-              <span className="flex items-center space-x-1 text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/30 px-2 py-0.5 rounded-md font-medium">
-                <Cloud className="w-3 h-3" />
-                <span>Cloudflare R2</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-info/15 px-2.5 py-0.5 font-medium text-info">
+                <Cloud className="h-3 w-3" />
+                <span>R2</span>
               </span>
             )}
-            {item.fileSize && <span>• {item.fileSize}</span>}
+            {item.fileSize && <span className="font-mono">· {item.fileSize}</span>}
           </div>
         </div>
 
-        {/* Title */}
-        <h4 className="text-base font-bold text-gray-900 dark:text-white leading-snug group-hover:text-[#FF6600] transition-colors">
+        <h4 className="font-display text-base font-bold leading-snug text-card-foreground transition-colors group-hover:text-primary">
           {item.title}
         </h4>
 
-        {/* Description */}
         {item.description && (
-          <p className="mt-1.5 text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
             {item.description}
           </p>
         )}
       </div>
 
-      {/* Footer with Contributor attribution & Actions */}
-      <div className="mt-5 pt-4 border-t border-gray-100 dark:border-zinc-800/80 space-y-3">
-        {/* Contributor Credit */}
+      {/* Footer */}
+      <div className="mt-5 space-y-3 border-t border-border/40 pt-3.5">
         <ContributorBadge contributor={item.contributor} />
 
-        {/* Actions Button Bar */}
-        <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="flex items-center justify-between gap-2">
           <button
             onClick={() => onPreview(item)}
-            className="flex-1 flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-zinc-800 text-gray-800 dark:text-gray-200 hover:bg-[#FF6600] hover:text-white dark:hover:bg-[#FF6600] dark:hover:text-white transition-all shadow-sm"
+            className="btn-radial-primary flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold"
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="h-3.5 w-3.5" />
             <span>Open in Reader</span>
           </button>
 
@@ -151,24 +127,23 @@ export const NoteCard: React.FC<NoteCardProps> = ({ item, onPreview }) => {
               }
             }}
             disabled={isDownloading}
-            className="flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-orange-50 dark:bg-orange-950/40 text-[#FF6600] dark:text-orange-400 hover:bg-[#FF6600] hover:text-white dark:hover:bg-[#FF6600] dark:hover:text-white transition-all border border-orange-200 dark:border-orange-900/40 cursor-pointer disabled:opacity-75"
+            className="glass-pill flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-foreground transition-all hover:border-primary/40 hover:text-primary disabled:opacity-50"
             title="Download PDF with UIU Note Share watermark"
           >
             {isDownloading ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 <span>Preparing...</span>
               </>
             ) : (
               <>
-                <Download className="w-3.5 h-3.5" />
+                <Download className="h-3.5 w-3.5" />
                 <span>Download</span>
               </>
             )}
           </button>
         </div>
       </div>
-
     </div>
   );
 };

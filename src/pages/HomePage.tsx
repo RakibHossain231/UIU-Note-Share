@@ -1,27 +1,89 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  BookOpen, 
-  Sparkles, 
-  Bookmark, 
-  Search, 
-  FolderPlus, 
-  GraduationCap, 
-  Users, 
-  Filter,
-  CheckCircle2,
-  FileText
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  BookOpen,
+  Search,
+  GraduationCap,
+  UploadCloud,
+  HelpCircle,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
+import { useSidebar } from '../context/SidebarContext';
+import { useNavigationTrail } from '../context/NavigationContext';
 import { CourseCard } from '../components/CourseCard';
 import { DepartmentFilter } from '../components/DepartmentFilter';
+import { PageSearchInput } from '../components/PageSearchInput';
+import { TrimesterDropdown } from '../components/TrimesterDropdown';
+import { StickyToolbar } from '../components/StickyToolbar';
+import { ContributeModal } from '../components/ContributeModal';
 
 export const HomePage: React.FC = () => {
-  const { courses, resources, contributors, visitorCount, selectedDepartment, searchQuery, setSearchQuery, pinnedCourseIds } = useData();
-  const [selectedTrimester, setSelectedTrimester] = useState<number | 'all'>('all');
+  const { courses, resources, contributors, visitorCount, searchQuery, setSearchQuery } = useData();
+  const { isCollapsed } = useSidebar();
+  const { setNestedNodes } = useNavigationTrail();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isContributeOpen, setIsContributeOpen] = useState(false);
 
-  // Filter courses by department, trimester, and search query
+  const selectedDepartment = searchParams.get('dept') || 'All';
+  const rawTrim = searchParams.get('trim');
+  const parsedTrim = rawTrim ? Number(rawTrim) : NaN;
+  const selectedTrimester: number | 'all' =
+    Number.isInteger(parsedTrim) && parsedTrim >= 1 && parsedTrim <= 12 ? parsedTrim : 'all';
+
+  const setSelectedDepartment = useCallback(
+    (dept: string) => {
+      if (dept.toLowerCase() === selectedDepartment.toLowerCase()) return;
+      const next = new URLSearchParams(searchParams);
+      if (dept === 'All') {
+        next.delete('dept');
+      } else {
+        next.set('dept', dept);
+      }
+      setSearchParams(next);
+    },
+    [selectedDepartment, searchParams, setSearchParams]
+  );
+
+  const setSelectedTrimester = useCallback(
+    (trim: number | 'all') => {
+      if (trim === selectedTrimester) return;
+      const next = new URLSearchParams(searchParams);
+      if (trim === 'all') {
+        next.delete('trim');
+      } else {
+        next.set('trim', String(trim));
+      }
+      setSearchParams(next);
+    },
+    [selectedTrimester, searchParams, setSearchParams]
+  );
+
+  const resetFilters = useCallback(() => {
+    setSearchParams({});
+  }, [setSearchParams]);
+
+  // Sync nested filter/search depth into the breadcrumb path
+  useEffect(() => {
+    if (searchQuery.trim()) {
+      setNestedNodes([{ label: `Search: "${searchQuery.trim()}"` }], () => {
+        setSearchQuery('');
+      });
+      return;
+    }
+    const nodes: Array<{ label: string; to?: string; onClick?: () => void }> = [];
+    if (selectedDepartment !== 'All') {
+      nodes.push({
+        label: selectedDepartment,
+        to: `/?dept=${encodeURIComponent(selectedDepartment)}`,
+      });
+    }
+    if (selectedTrimester !== 'all') {
+      nodes.push({ label: `Trimester-${selectedTrimester}` });
+    }
+    setNestedNodes(nodes);
+  }, [searchQuery, selectedDepartment, selectedTrimester, setNestedNodes, setSearchQuery]);
+
   const filteredCourses = useMemo(() => {
-    // 1. If searching, perform universal global search across all departments and trimesters!
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().replace(/[\s-]/g, '');
       return courses.filter((course) => {
@@ -33,13 +95,10 @@ export const HomePage: React.FC = () => {
       });
     }
 
-    // 2. When not searching, filter by the selected department and trimester
     return courses.filter((course) => {
-      // Department filter
       if (selectedDepartment !== 'All' && course.department.toLowerCase() !== selectedDepartment.toLowerCase()) {
         return false;
       }
-      // Trimester filter
       if (selectedTrimester !== 'all' && course.trimester !== selectedTrimester) {
         return false;
       }
@@ -47,222 +106,136 @@ export const HomePage: React.FC = () => {
     });
   }, [courses, selectedDepartment, selectedTrimester, searchQuery]);
 
-  // Pinned courses
-  const pinnedCourses = useMemo(() => {
-    return courses.filter(c => pinnedCourseIds.includes(c.id));
-  }, [courses, pinnedCourseIds]);
+  const gridColsClass = isCollapsed
+    ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+    : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3';
+
+  const isSearching = Boolean(searchQuery.trim());
 
   return (
-    <div className="space-y-10 pb-16">
-      
-      {/* Hero Banner (Hidden during search - matches user requirement: "Search korle second ss ta hide hoye jabe") */}
-      {!searchQuery.trim() && (
-        <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-black text-white p-5 sm:p-6 lg:py-6 lg:px-8 border border-zinc-800 shadow-2xl">
-          <div className="absolute top-0 right-0 -mt-12 -mr-12 w-96 h-96 bg-[#FF6600]/20 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 -mb-12 -ml-12 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 text-center flex flex-col items-center space-y-3.5">
-            {/* Badge (Varsity Name Centered) */}
-            <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5 text-[#FF6600]" />
-              <span>United International University (UIU) Open Knowledge Repository</span>
-            </div>
-
-            {/* Headline */}
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
-              All Your UIU <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#FF6600] to-amber-400">Handnotes & Solves</span> in One Place.
-            </h1>
-
-            {/* Description (Full Width) */}
-            <p className="text-xs sm:text-sm text-zinc-300 w-full leading-relaxed">
-              Free, fast, and community-driven archive of handwritten lecture notes, midterm & final question solves, class tests, and assignments for CSE, Data Science, and all departments.
-            </p>
-
-            {/* Quick Metrics (Full Width) */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 sm:gap-6 pt-4 border-t border-zinc-800/80 w-full text-center">
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-white">{courses.length}+</div>
-                <div className="text-xs text-zinc-400 font-medium mt-0.5">Courses Archived</div>
-              </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-[#FF6600]">{resources.length}+</div>
-                <div className="text-xs text-zinc-400 font-medium mt-0.5">Verified Solves & Notes</div>
-              </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-sky-400">{visitorCount.toLocaleString()}+</div>
-                <div className="text-xs text-zinc-400 font-medium mt-0.5">Total Visitors</div>
-              </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-white">{contributors.length}</div>
-                <div className="text-xs text-zinc-400 font-medium mt-0.5">Active Contributors</div>
-              </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-emerald-400">100%</div>
-                <div className="text-xs text-zinc-400 font-medium mt-0.5">Free Forever</div>
-              </div>
-            </div>
+    <div className="space-y-5 pb-14">
+      {/* Minimal Top Bar */}
+      <section className="glass-elevated flex flex-col justify-between gap-3 rounded-2xl px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+        <div className="min-w-0 space-y-1">
+          <h1 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+            UIU <span className="text-primary">Handnotes &amp; Solves</span> Repository
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              <strong className="font-mono font-semibold text-foreground">{courses.length}+</strong> Courses
+            </span>
+            <span aria-hidden>·</span>
+            <span>
+              <strong className="font-mono font-semibold text-primary">{resources.length}+</strong> Solves &amp; Notes
+            </span>
+            <span aria-hidden>·</span>
+            <span>
+              <strong className="font-mono font-semibold text-foreground">{contributors.length}</strong> Contributors
+            </span>
+            <span aria-hidden className="hidden sm:inline">·</span>
+            <span className="hidden sm:inline">
+              <strong className="font-mono font-semibold text-foreground">{visitorCount.toLocaleString()}+</strong> Visits
+            </span>
           </div>
-        </section>
-      )}
+        </div>
 
-      {/* Pinned Courses Section (Hidden during search) */}
-      {pinnedCourses.length > 0 && !searchQuery.trim() && (
-        <section id="pinned" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Bookmark className="w-5 h-5 text-[#FF6600] fill-[#FF6600]" />
-              <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
-                My Pinned Courses
-              </h2>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-orange-100 dark:bg-zinc-800 text-[#FF6600] font-bold">
-                {pinnedCourses.length}
-              </span>
-            </div>
-          </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsContributeOpen(true)}
+            className="btn-radial-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold"
+          >
+            <UploadCloud className="h-3.5 w-3.5" />
+            <span>Contribute Notes</span>
+          </button>
+          <Link
+            to="/how-to-use"
+            className="glass-pill inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-muted-foreground" />
+            <span>Guide</span>
+          </Link>
+        </div>
+      </section>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {pinnedCourses.map((course) => (
-              <CourseCard key={`pinned-${course.id}`} course={course} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* SEARCH RESULTS VIEW: Shown right at the top when searching */}
-      {searchQuery.trim() ? (
-        <section className="space-y-6 pt-1">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-200 dark:border-zinc-800">
-            <div>
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-xl bg-orange-500/10 dark:bg-orange-500/20 text-[#FF6600] flex items-center justify-center">
-                  <Search className="w-4 h-4" />
-                </div>
-                <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
-                  Search Results
-                </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 dark:bg-orange-950/60 text-[#FF6600]">
-                  {filteredCourses.length} {filteredCourses.length === 1 ? 'course' : 'courses'} found
-                </span>
-              </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Showing matching courses for &quot;<span className="font-bold text-gray-800 dark:text-zinc-200">{searchQuery}</span>&quot; across all departments and trimesters.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-gray-700 dark:text-gray-200 transition-colors shadow-sm self-start sm:self-auto"
-            >
-              <span>Clear Search</span>
-              <span className="font-bold text-sm leading-none">&times;</span>
-            </button>
-          </div>
-
-          {filteredCourses.length === 0 ? (
-            <div className="text-center py-16 px-4 bg-white dark:bg-[#1A1A1A] rounded-2xl border border-gray-200 dark:border-zinc-800">
-              <GraduationCap className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-gray-800 dark:text-gray-200">
-                No courses match &quot;{searchQuery}&quot;
-              </h3>
-              <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-                Try searching by course code (e.g. CSE 2213, EEE), course title (e.g. Algorithm), or acronym.
-              </p>
-              <button
-                onClick={() => setSearchQuery('')}
-                className="mt-4 px-4 py-2 text-xs font-semibold bg-[#FF6600] text-white rounded-xl hover:bg-orange-600 transition-colors shadow-sm"
-              >
-                Clear Search & View All Courses
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredCourses.map((course) => (
-                <CourseCard key={course.id} course={course} />
-              ))}
+      {/* Sticky Single-Row Toolbar: In-Page Search + Department Dropdown + Trimester Dropdown */}
+      <StickyToolbar className="p-3 sm:p-3.5">
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+          <PageSearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search course code, title, or acronym (e.g. CSE 2118, Algo)..."
+            ariaLabel="Search courses"
+            className="flex-1"
+          />
+          {!isSearching && (
+            <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
+              <DepartmentFilter
+                value={selectedDepartment}
+                onChange={setSelectedDepartment}
+              />
+              <TrimesterDropdown
+                value={selectedTrimester}
+                onChange={setSelectedTrimester}
+              />
             </div>
           )}
-        </section>
-      ) : (
-        /* NORMAL VIEW: Main Browse & Filters Section when NOT searching */
-        <section className="space-y-6">
-          {/* Department Switcher */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Select Department
-              </h3>
-            </div>
-            <DepartmentFilter />
-          </div>
+        </div>
+      </StickyToolbar>
 
-          {/* Trimester Filter Tabs */}
-          <div className="flex items-center space-x-2 overflow-x-auto pb-2 scrollbar-none">
+      {/* Courses / Search Results Section */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/12 text-primary">
+            {isSearching ? <Search className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
+          </span>
+          <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+            {isSearching ? 'Search Results' : 'Courses'}
+          </h2>
+          <span className="glass-pill ml-auto rounded-lg px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-muted-foreground">
+            {filteredCourses.length} {filteredCourses.length === 1 ? 'course' : 'courses'}
+          </span>
+        </div>
+
+        {filteredCourses.length === 0 ? (
+          <div className="glass-panel rounded-2xl px-6 py-12 text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/12 text-primary">
+              <GraduationCap className="h-6 w-6" />
+            </div>
+            <h3 className="font-display text-base font-bold text-foreground">
+              {isSearching ? `No courses match "${searchQuery}"` : 'No courses match your filter'}
+            </h3>
+            <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground sm:text-sm">
+              {isSearching
+                ? 'Try searching by course code (e.g. CSE 2213, EEE), course title (e.g. Algorithm), or acronym.'
+                : 'Try selecting a different trimester or department.'}
+            </p>
             <button
-              onClick={() => setSelectedTrimester('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
-                selectedTrimester === 'all'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
-                  : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700'
-              }`}
+              onClick={() => {
+                if (isSearching) {
+                  setSearchQuery('');
+                } else {
+                  resetFilters();
+                }
+              }}
+              className="btn-radial-primary mt-4 rounded-lg px-4 py-2 text-xs font-semibold sm:text-sm"
             >
-              All Trimesters
+              {isSearching ? 'Clear search' : 'Reset filters'}
             </button>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((trim) => (
-              <button
-                key={trim}
-                onClick={() => setSelectedTrimester(trim)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
-                  selectedTrimester === trim
-                    ? 'bg-[#FF6600] text-white shadow-sm'
-                    : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700'
-                }`}
-              >
-                Trimester {trim}
-              </button>
+          </div>
+        ) : (
+          <div className={gridColsClass}>
+            {filteredCourses.map((course) => (
+              <CourseCard key={course.id} course={course} />
             ))}
           </div>
+        )}
+      </section>
 
-          {/* Courses Grid */}
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-                <span>Courses</span>
-                <span className="text-xs font-normal text-gray-500">
-                  ({filteredCourses.length} {filteredCourses.length === 1 ? 'course' : 'courses'} found)
-                </span>
-              </h2>
-            </div>
-
-            {filteredCourses.length === 0 ? (
-              <div className="text-center py-16 px-4 bg-white dark:bg-[#1A1A1A] rounded-2xl border border-gray-200 dark:border-zinc-800">
-                <GraduationCap className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                <h3 className="text-base font-bold text-gray-800 dark:text-gray-200">
-                  No courses match your filter
-                </h3>
-                <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-                  Try selecting a different trimester or department.
-                </p>
-                <button
-                  onClick={() => {
-                    setSelectedTrimester('all');
-                  }}
-                  className="mt-4 px-4 py-2 text-xs font-semibold bg-[#FF6600] text-white rounded-xl hover:bg-orange-600 transition-colors shadow-sm"
-                >
-                  Reset Filters
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {filteredCourses.map((course) => (
-                  <CourseCard key={course.id} course={course} />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
+      <ContributeModal
+        isOpen={isContributeOpen}
+        onClose={() => setIsContributeOpen(false)}
+      />
     </div>
   );
 };

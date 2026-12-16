@@ -1,293 +1,400 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { 
-  BookOpen, 
-  Search, 
-  Moon, 
-  Sun, 
-  Users, 
-  Info, 
-  ShieldCheck, 
-  Bookmark, 
-  Menu, 
-  X, 
-  Sparkles, 
+import React, { useMemo } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  BookOpen,
+  Moon,
+  Sun,
+  Users,
+  Info,
+  ShieldCheck,
+  Bookmark,
   Layers,
-  HelpCircle 
+  HelpCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Keyboard,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useSidebar } from '../context/SidebarContext';
 import { useData } from '../context/DataContext';
+import { cn } from '@/lib/utils';
 
-export const Navbar: React.FC = () => {
+interface NavbarProps {
+  onOpenShortcuts?: () => void;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({ onOpenShortcuts }) => {
   const { isDark, toggleTheme } = useTheme();
-  const { searchQuery, setSearchQuery, pinnedCourseIds, courses, isAdmin } = useData();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const navigate = useNavigate();
+  const { isCollapsed, toggleSidebar } = useSidebar();
+  const { pinnedCourseIds, courses, isAdmin } = useData();
   const location = useLocation();
 
-  // Only count saved courses that actually exist in current courses catalog
-  const savedCount = useMemo(() => {
-    return courses.filter(c => pinnedCourseIds.includes(c.id)).length;
-  }, [courses, pinnedCourseIds]);
-
-  // Secret keyboard shortcut (Ctrl + Shift + A or Alt + A) for Admin to open portal
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        (e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) ||
-        (e.altKey && (e.key === 'A' || e.key === 'a'))
-      ) {
-        e.preventDefault();
-        navigate('/admin');
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [navigate]);
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (location.pathname !== '/') {
-      navigate('/');
-    }
-  };
+  const savedCount = useMemo(
+    () => courses.filter(c => pinnedCourseIds.includes(c.id)).length,
+    [courses, pinnedCourseIds]
+  );
 
   const navLinks = [
     { label: 'All Courses', path: '/', icon: Layers },
     { label: 'Contributors', path: '/contributors', icon: Users },
     { label: 'How to Use', path: '/how-to-use', icon: HelpCircle },
-    { label: 'About Creator', path: '/about', icon: Info },
+    { label: 'About Creators', path: '/about', icon: Info },
   ];
 
+  const scrollTopIfSame = (path: string) => {
+    if (location.pathname === path) window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+  };
+
+  const themeIcon = isDark ? (
+    <Sun className="h-4 w-4 shrink-0 text-primary" />
+  ) : (
+    <Moon className="h-4 w-4 shrink-0 text-foreground" />
+  );
+
   return (
-    <header className="sticky top-0 z-40 backdrop-blur-md bg-white/90 dark:bg-[#121212]/90 border-b border-gray-200 dark:border-zinc-800 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          
-          {/* Logo */}
-          <Link 
-            to="/" 
-            onClick={() => window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })}
-            className="flex items-center space-x-3 group shrink-0"
+    <>
+      {/* DESKTOP: Clean Expandable / Collapsible Translucent Glass Sidebar */}
+      <aside
+        className={cn(
+          'glass-panel-strong fixed inset-y-3 left-3 z-40 hidden flex-col rounded-2xl px-3 py-4 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex',
+          isCollapsed ? 'w-[68px]' : 'w-[252px]'
+        )}
+      >
+        {/* Edge Collapse / Expand Toggle */}
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!isCollapsed}
+          title={isCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+          className="glass-panel-strong absolute -right-3.5 top-6 z-50 flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+        >
+          {isCollapsed ? (
+            <PanelLeftOpen className="h-3.5 w-3.5" />
+          ) : (
+            <PanelLeftClose className="h-3.5 w-3.5" />
+          )}
+        </button>
+
+        {/* Brand (pixel-locked 44px icon slot) */}
+        <Link
+          to="/"
+          onClick={() => window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })}
+          title="UIU Note Share"
+          className="mb-5 flex h-10 w-full items-center overflow-hidden"
+        >
+          <div className="flex w-[44px] shrink-0 items-center justify-center">
+            <div className="radial-orb-accent flex h-9 w-9 items-center justify-center rounded-xl text-white">
+              <BookOpen className="h-4 w-4" />
+            </div>
+          </div>
+          <div
+            className={cn(
+              'min-w-0 overflow-hidden whitespace-nowrap pl-1.5 transition-opacity duration-200',
+              isCollapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
+            )}
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#FF6600] to-[#FF8533] flex items-center justify-center text-white shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0">
-              <BookOpen className="w-5 h-5" />
+            <div className="font-display text-sm font-bold leading-none tracking-tight text-foreground">
+              UIU <span className="text-primary">Note</span> Share
             </div>
-            <div>
-              <div className="flex items-center space-x-1.5">
-                <span className="font-extrabold text-lg tracking-tight text-gray-900 dark:text-white whitespace-nowrap">
-                  UIU <span className="text-[#FF6600]">Note</span> Share
-                </span>
-                <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-orange-100 text-[#FF6600] dark:bg-orange-950/60 dark:text-orange-400 rounded-md">
-                  HUB
-                </span>
-              </div>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 hidden xl:block">
-                Open Academic Knowledge Repository
-              </p>
-            </div>
-          </Link>
-
-          {/* Search Bar in Desktop - Generous min-width & shrink protection */}
-          <form onSubmit={handleSearchSubmit} className="hidden md:flex flex-1 min-w-[200px] sm:min-w-[250px] lg:min-w-[320px] max-w-md mx-3 lg:mx-6 shrink-0 md:shrink">
-            <div className="relative w-full">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (e.target.value.trim() && location.pathname !== '/') {
-                    navigate('/');
-                  }
-                }}
-                placeholder="Search course code, topic, or keyword (e.g. CSE 2118, Algo)..."
-                className="w-full pl-10 pr-9 py-2 text-sm rounded-full bg-gray-100 dark:bg-zinc-800/80 border border-transparent focus:border-[#FF6600] focus:bg-white dark:focus:bg-zinc-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none transition-all shadow-inner"
-              />
-              {searchQuery && (
-                <button 
-                  type="button" 
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-zinc-700 transition-colors"
-                  title="Clear search"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </form>
-
-          {/* Desktop Nav Actions */}
-          <div className="hidden md:flex items-center space-x-1 sm:space-x-1.5 lg:space-x-2 shrink-0">
-            {navLinks.map((link) => {
-              const Icon = link.icon;
-              const isActive = location.pathname === link.path;
-              return (
-                <Link
-                  key={link.path}
-                  to={link.path}
-                  title={link.label}
-                  onClick={() => {
-                    if (location.pathname === link.path) {
-                      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
-                    }
-                  }}
-                  className={`flex items-center space-x-1.5 px-2.5 lg:px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive 
-                      ? 'bg-orange-50 text-[#FF6600] dark:bg-orange-950/40 dark:text-orange-400' 
-                      : 'text-gray-600 dark:text-gray-300 hover:text-[#FF6600] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800/50'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className={
-                    link.label === 'All Courses'
-                      ? 'hidden md:inline whitespace-nowrap'
-                      : link.label === 'Contributors'
-                        ? 'hidden lg:inline whitespace-nowrap'
-                        : link.label === 'How to Use'
-                          ? 'hidden xl:inline whitespace-nowrap'
-                          : 'hidden 2xl:inline whitespace-nowrap'
-                  }>
-                    {link.label}
-                  </span>
-                </Link>
-              );
-            })}
-
-            {/* Pinned Courses Quick Badge */}
-            <Link
-              to="/#pinned"
-              className="flex items-center space-x-1 px-2.5 lg:px-3 py-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800/50 shrink-0"
-              title="Pinned Courses"
-            >
-              <Bookmark className="w-4 h-4 text-orange-500 shrink-0" />
-              <span className="hidden lg:inline whitespace-nowrap">Saved</span>
-              <span className="px-1.5 py-0.2 text-xs bg-orange-100 dark:bg-zinc-800 text-[#FF6600] rounded-full font-bold">
-                {savedCount}
-              </span>
-            </Link>
-
-            {/* Theme Toggle Button */}
-            <button
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              className="p-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800/80 transition-colors shrink-0"
-            >
-              {isDark ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-gray-600" />}
-            </button>
-
-            {/* Admin Dashboard (Only visible when Admin is authenticated) */}
-            {isAdmin && (
-              <Link
-                to="/admin"
-                className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition-all shrink-0"
-                title="Admin Control Center"
-              >
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span className="hidden lg:inline whitespace-nowrap">Admin Panel</span>
-                <span className="inline lg:hidden whitespace-nowrap">Admin</span>
-              </Link>
-            )}
+            <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              Academic Hub
+            </p>
           </div>
+        </Link>
 
-          {/* Mobile hamburger */}
-          <div className="flex items-center space-x-2 md:hidden">
-            <button
-              onClick={toggleTheme}
-              className="p-2 text-gray-600 dark:text-gray-300"
-            >
-              {isDark ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-gray-600 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-800"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-          </div>
-
-        </div>
-
-        {/* Mobile Search Bar */}
-        <div className="md:hidden pb-3">
-          <form onSubmit={handleSearchSubmit} className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                if (e.target.value.trim() && location.pathname !== '/') {
-                  navigate('/');
-                }
-              }}
-              placeholder="Search course or topic..."
-              className="w-full pl-10 pr-9 py-2 text-sm rounded-full bg-gray-100 dark:bg-zinc-800 border border-transparent focus:border-[#FF6600] text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none"
-            />
-            {searchQuery && (
-              <button 
-                type="button" 
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-zinc-700 transition-colors"
-                title="Clear search"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </form>
-        </div>
-
-      </div>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#121212] px-4 pt-2 pb-4 space-y-2">
+        {/* Navigation Links */}
+        <nav className="flex w-full flex-col gap-1">
           {navLinks.map((link) => {
             const Icon = link.icon;
+            const isActive = location.pathname === link.path;
             return (
               <Link
                 key={link.path}
                 to={link.path}
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  if (location.pathname === link.path) {
-                    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
-                  }
-                }}
-                className="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-orange-50 dark:hover:bg-zinc-800"
+                onClick={() => scrollTopIfSame(link.path)}
+                title={isCollapsed ? link.label : undefined}
+                className={cn(
+                  'group relative flex h-10 w-full items-center rounded-xl border text-sm font-semibold transition-colors duration-200',
+                  isActive
+                    ? 'border-primary/30 bg-primary/12 text-primary dark:border-primary/35 dark:bg-primary/15'
+                    : 'border-transparent text-foreground/85 hover:bg-foreground/[0.05] hover:text-foreground dark:hover:bg-white/[0.06]'
+                )}
               >
-                <Icon className="w-5 h-5 text-[#FF6600]" />
-                <span>{link.label}</span>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary transition-opacity duration-200',
+                    isActive ? 'opacity-100' : 'opacity-0'
+                  )}
+                />
+
+                <span className="flex w-[44px] shrink-0 items-center justify-center">
+                  <Icon
+                    className={cn(
+                      'h-4 w-4 transition-colors',
+                      isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
+                    )}
+                  />
+                </span>
+
+                <span
+                  className={cn(
+                    'overflow-hidden whitespace-nowrap pr-3 transition-opacity duration-200',
+                    isCollapsed ? 'pointer-events-none w-0 opacity-0' : 'opacity-100'
+                  )}
+                >
+                  {link.label}
+                </span>
+
+                {isCollapsed && (
+                  <span className="glass-panel-strong pointer-events-none absolute left-[calc(100%+12px)] z-50 -translate-x-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100">
+                    {link.label}
+                  </span>
+                )}
               </Link>
             );
           })}
+
+          <div className="my-2 w-full border-t border-border/40" />
+
+          {/* Saved Courses */}
           <Link
-            to="/#pinned"
-            onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center justify-between px-3 py-2.5 rounded-lg text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-orange-50 dark:hover:bg-zinc-800"
+            to="/saved"
+            title={isCollapsed ? `Saved Courses (${savedCount})` : 'Saved Courses'}
+            onClick={() => scrollTopIfSame('/saved')}
+            className={cn(
+              'group relative flex h-10 w-full items-center rounded-xl border text-sm font-semibold transition-colors duration-200',
+              location.pathname === '/saved'
+                ? 'border-primary/30 bg-primary/12 text-primary dark:border-primary/35 dark:bg-primary/15'
+                : 'border-transparent text-foreground/85 hover:bg-foreground/[0.05] hover:text-foreground dark:hover:bg-white/[0.06]'
+            )}
           >
-            <div className="flex items-center space-x-3">
-              <Bookmark className="w-5 h-5 text-[#FF6600]" />
-              <span>Saved Courses</span>
-            </div>
-            <span className="px-2 py-0.5 text-xs bg-orange-100 dark:bg-zinc-800 text-[#FF6600] rounded-full font-bold">
-              {savedCount}
+            <span
+              aria-hidden
+              className={cn(
+                'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary transition-opacity duration-200',
+                location.pathname === '/saved' ? 'opacity-100' : 'opacity-0'
+              )}
+            />
+
+            <span className="relative flex w-[44px] shrink-0 items-center justify-center">
+              <Bookmark
+                className={cn(
+                  'h-4 w-4 transition-colors',
+                  location.pathname === '/saved'
+                    ? 'fill-current text-primary'
+                    : 'text-muted-foreground group-hover:text-foreground'
+                )}
+              />
+              {isCollapsed && savedCount > 0 && (
+                <span className="absolute right-1.5 top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] font-bold text-primary-foreground">
+                  {savedCount}
+                </span>
+              )}
             </span>
+
+            <span
+              className={cn(
+                'flex flex-1 items-center justify-between overflow-hidden whitespace-nowrap pr-3 transition-opacity duration-200',
+                isCollapsed ? 'pointer-events-none w-0 opacity-0' : 'opacity-100'
+              )}
+            >
+              <span>Saved</span>
+              <span
+                className={cn(
+                  'rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums',
+                  location.pathname === '/saved'
+                    ? 'bg-primary/20 text-primary'
+                    : savedCount > 0
+                      ? 'bg-foreground/10 text-foreground'
+                      : 'bg-muted/70 text-muted-foreground'
+                )}
+              >
+                {savedCount}
+              </span>
+            </span>
+
+            {isCollapsed && (
+              <span className="glass-panel-strong pointer-events-none absolute left-[calc(100%+12px)] z-50 -translate-x-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100">
+                Saved ({savedCount})
+              </span>
+            )}
           </Link>
+        </nav>
+
+        {/* Bottom Controls */}
+        <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-border/40 pt-3">
           {isAdmin && (
             <Link
               to="/admin"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-base font-semibold text-white bg-emerald-600"
+              title="Admin Control Center"
+              className="btn-radial-secondary group relative flex h-10 w-full items-center rounded-xl text-xs font-semibold"
             >
-              <ShieldCheck className="w-5 h-5" />
-              <span>Admin Dashboard</span>
+              <span className="flex w-[44px] shrink-0 items-center justify-center">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
+              <span
+                className={cn(
+                  'overflow-hidden whitespace-nowrap pr-3 transition-opacity duration-200',
+                  isCollapsed ? 'pointer-events-none w-0 opacity-0' : 'opacity-100'
+                )}
+              >
+                Admin Panel
+              </span>
+              {isCollapsed && (
+                <span className="glass-panel-strong pointer-events-none absolute left-[calc(100%+12px)] z-50 -translate-x-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100">
+                  Admin Panel
+                </span>
+              )}
             </Link>
           )}
+
+          <button
+            onClick={(e) => toggleTheme(e)}
+            data-theme-toggle="true"
+            aria-label="Toggle theme"
+            title={isDark ? 'Switch to light mode (Alt+D)' : 'Switch to dark mode (Alt+D)'}
+            className="glass-pill group relative flex h-10 w-full items-center rounded-xl text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
+          >
+            <span className="flex w-[44px] shrink-0 items-center justify-center">
+              {themeIcon}
+            </span>
+            <span
+              className={cn(
+                'flex flex-1 items-center justify-between overflow-hidden whitespace-nowrap pr-3 transition-opacity duration-200',
+                isCollapsed ? 'pointer-events-none w-0 opacity-0' : 'opacity-100'
+              )}
+            >
+              <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
+              <kbd className="rounded border border-border/60 bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                Alt+D
+              </kbd>
+            </span>
+            {isCollapsed && (
+              <span className="glass-panel-strong pointer-events-none absolute left-[calc(100%+12px)] z-50 -translate-x-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100">
+                {isDark ? 'Light Mode' : 'Dark Mode'}
+              </span>
+            )}
+          </button>
+
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              onClick={onOpenShortcuts}
+              title="Keyboard shortcuts (?)"
+              className="group relative flex h-9 w-full items-center rounded-xl text-[11px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground dark:hover:bg-white/[0.06]"
+            >
+              <span className="flex w-[44px] shrink-0 items-center justify-center">
+                <Keyboard className="h-3.5 w-3.5" />
+              </span>
+              <span
+                className={cn(
+                  'flex flex-1 items-center justify-between overflow-hidden whitespace-nowrap pr-3 transition-opacity duration-200',
+                  isCollapsed ? 'pointer-events-none w-0 opacity-0' : 'opacity-100'
+                )}
+              >
+                <span>Shortcuts</span>
+                <kbd className="rounded border border-border/60 bg-muted/50 px-1.5 py-0.5 font-mono text-[10px]">
+                  ?
+                </kbd>
+              </span>
+              {isCollapsed && (
+                <span className="glass-panel-strong pointer-events-none absolute left-[calc(100%+12px)] z-50 -translate-x-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100">
+                  Shortcuts (?)
+                </span>
+              )}
+            </button>
+          )}
         </div>
-      )}
-    </header>
+      </aside>
+
+      {/* MOBILE / TABLET: Compact Sticky Frosted Top Header (no sidebar search clutter) */}
+      <header className="glass-panel-strong sticky top-0 z-40 border-x-0 border-t-0 px-4 py-2.5 lg:hidden">
+        <div className="flex items-center justify-between">
+          <Link
+            to="/"
+            onClick={() => window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })}
+            className="flex items-center gap-2.5"
+          >
+            <div className="radial-orb-accent flex h-8 w-8 items-center justify-center rounded-lg text-white">
+              <BookOpen className="h-4 w-4" />
+            </div>
+            <span className="font-display text-base font-bold tracking-tight text-foreground">
+              UIU <span className="text-primary">Note</span> Share
+            </span>
+          </Link>
+          <div className="flex items-center gap-2">
+            {onOpenShortcuts && (
+              <button
+                type="button"
+                onClick={onOpenShortcuts}
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
+                className="glass-pill flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+              >
+                <Keyboard className="h-4 w-4" />
+              </button>
+            )}
+            {isAdmin && (
+              <Link
+                to="/admin"
+                aria-label="Admin Dashboard"
+                className="glass-pill flex h-8 w-8 items-center justify-center rounded-lg text-foreground transition-colors hover:border-primary/40"
+              >
+                <ShieldCheck className="h-4 w-4" />
+              </Link>
+            )}
+            <button
+              onClick={(e) => toggleTheme(e)}
+              data-theme-toggle="true"
+              aria-label="Toggle theme"
+              className="glass-pill flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
+            >
+              {themeIcon}
+              <span>{isDark ? 'Light' : 'Dark'}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* MOBILE / TABLET: Compact Frosted Bottom Dock */}
+      <nav className="glass-panel-strong fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 rounded-2xl p-1 lg:hidden">
+        {navLinks.map((link) => {
+          const Icon = link.icon;
+          const isActive = location.pathname === link.path;
+          return (
+            <Link
+              key={link.path}
+              to={link.path}
+              onClick={() => scrollTopIfSame(link.path)}
+              className={cn(
+                'relative flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition-colors',
+                isActive ? 'bg-primary/14 text-primary' : 'text-muted-foreground'
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              <span className="max-w-full truncate">{link.label}</span>
+            </Link>
+          );
+        })}
+        <Link
+          to="/saved"
+          onClick={() => scrollTopIfSame('/saved')}
+          className={cn(
+            'relative flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition-colors',
+            location.pathname === '/saved' ? 'bg-primary/14 text-primary' : 'text-muted-foreground'
+          )}
+        >
+          <Bookmark className={cn('h-4 w-4', location.pathname === '/saved' && 'fill-current')} />
+          <span>Saved</span>
+          {savedCount > 0 && (
+            <span className="absolute right-2 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] font-bold text-primary-foreground">
+              {savedCount}
+            </span>
+          )}
+        </Link>
+      </nav>
+    </>
   );
 };
